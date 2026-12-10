@@ -8,6 +8,7 @@ import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
 import com.kqm.publishing.module.admin.controller.AdminController;
 import com.kqm.publishing.module.audit.service.AuditService;
 import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
+import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
 import com.kqm.publishing.module.devices.service.DeviceService;
 import com.kqm.publishing.module.orders.service.OrderPaymentService;
@@ -50,6 +51,7 @@ class AdminRbacSecurityTest {
     @MockitoBean private CouponMongoRepository couponRepo;
     @MockitoBean private DeviceReplacementRequestMongoRepository replacementRepo;
     @MockitoBean private CloudinaryImageService cloudinaryImageService;
+    @MockitoBean private PdfLogoWatermarkService pdfLogoWatermarkService;
     @MockitoBean private ReviewMongoRepository reviewRepo;
     @MockitoBean private WebsiteContentMongoRepository cmsRepo;
     @MockitoBean private AppSettingMongoRepository settingRepo;

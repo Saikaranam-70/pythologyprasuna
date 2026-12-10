@@ -83,6 +83,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -92,12 +93,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.kqm.jss.R
 import com.kqm.jss.data.local.BookmarkEntity
 import com.kqm.jss.data.local.NoteEntity
 import com.kqm.jss.data.local.ReaderSettings
@@ -717,18 +720,29 @@ private fun ReaderPageSheet(
                         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = settings.marginDp.dp, vertical = 22.dp)
-                    ) {
-                        Text(
-                            text = epubText,
-                            color = fgColor,
-                            fontFamily = FontFamily.Serif,
-                            fontSize = settings.fontSizeSp.sp,
-                            lineHeight = (settings.fontSizeSp * settings.lineSpacing).sp
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Image(
+                            painter = painterResource(R.drawable.kqm_logo),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(210.dp)
+                                .align(Alignment.Center)
+                                .alpha(0.055f)
                         )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = settings.marginDp.dp, vertical = 22.dp)
+                        ) {
+                            Text(
+                                text = epubText,
+                                color = fgColor,
+                                fontFamily = FontFamily.Serif,
+                                fontSize = settings.fontSizeSp.sp,
+                                lineHeight = (settings.fontSizeSp * settings.lineSpacing).sp
+                            )
+                        }
                     }
                 }
 

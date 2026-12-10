@@ -7,6 +7,7 @@ import com.kqm.publishing.infrastructure.persistence.mongo.document.*;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
 import com.kqm.publishing.module.audit.service.AuditService;
 import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
+import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
 import com.kqm.publishing.module.devices.service.DeviceService;
 import com.kqm.publishing.module.orders.service.OrderPaymentService;
@@ -47,6 +48,7 @@ public class AdminController {
     private final OrderPaymentService orderPaymentService;
     private final ObjectStoragePort objectStorage;
     private final CloudinaryImageService cloudinaryImageService;
+    private final PdfLogoWatermarkService pdfLogoWatermarkService;
     private final AuditService auditService;
 
     public AdminController(
@@ -68,6 +70,7 @@ public class AdminController {
         OrderPaymentService orderPaymentService,
         ObjectStoragePort objectStorage,
         CloudinaryImageService cloudinaryImageService,
+        PdfLogoWatermarkService pdfLogoWatermarkService,
         AuditService auditService
     ) {
         this.bookRepo = bookRepo;
@@ -88,6 +91,7 @@ public class AdminController {
         this.orderPaymentService = orderPaymentService;
         this.objectStorage = objectStorage;
         this.cloudinaryImageService = cloudinaryImageService;
+        this.pdfLogoWatermarkService = pdfLogoWatermarkService;
         this.auditService = auditService;
     }
 
@@ -291,7 +295,16 @@ public class AdminController {
         String origName = file.getOriginalFilename() != null ? file.getOriginalFilename().replaceAll("[^a-zA-Z0-9._-]", "_") : "edition." + normalizedFormat.toLowerCase();
         String key = "books/" + bookId + "-" + UUID.randomUUID() + "-" + origName;
         try {
-            byte[] bytes = file.getBytes();
+            byte[] rawBytes = file.getBytes();
+            byte[] bytes = rawBytes;
+            int resolvedPages = book.getPageCount() != null ? book.getPageCount() : 1;
+            if ("PDF".equals(normalizedFormat)) {
+                PdfLogoWatermarkService.WatermarkedPdfResult watermarked = pdfLogoWatermarkService.applyAndInspect(rawBytes);
+                bytes = watermarked.bytes();
+                if (watermarked.pageCount() > 0) {
+                    resolvedPages = watermarked.pageCount();
+                }
+            }
             Path baseDir = Path.of("local-dev-storage").toAbsolutePath().normalize();
             Path target = baseDir.resolve(key).normalize();
             Files.createDirectories(target.getParent());
@@ -311,12 +324,14 @@ public class AdminController {
             version.setFormat(normalizedFormat);
             version.setObjectKey(key);
             version.setSizeBytes(bytes.length);
+            version.setPageCount(resolvedPages);
             version.setMalwareScanStatus("CLEAN");
             version.setUploadedByAdminId(principal.userId());
             version.setActive(true);
             BookContentVersionDoc saved = versionRepo.save(version);
             book.setActiveContentVersionId(saved.getId());
             book.setFormat(normalizedFormat);
+            book.setPageCount(resolvedPages);
             book.setUpdatedAt(Instant.now());
             bookRepo.save(book);
             auditService.record("ADMIN", principal.userId(), http.getRemoteAddr(), "BOOK_CONTENT_UPLOADED", "BOOK", bookId, origName);

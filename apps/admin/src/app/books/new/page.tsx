@@ -498,6 +498,9 @@ export default function NewBookWizardPage() {
                 <p className="text-sm font-medium text-ink">
                   Select Master EPUB or PDF File (Stored Securely for JSS App Readers)
                 </p>
+                <p className="text-xs text-royal font-medium">
+                  Automatic Branding: Uploaded PDFs automatically embed the Knowledge of Quantum Medicine logo softly behind every page without obscuring text.
+                </p>
                 <input
                   type="file"
                   accept=".epub,.pdf"

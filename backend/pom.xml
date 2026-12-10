@@ -22,6 +22,7 @@
         <jjwt.version>0.12.6</jjwt.version>
         <razorpay.version>1.4.8</razorpay.version>
         <aws-sdk.version>2.29.51</aws-sdk.version>
+        <pdfbox.version>3.0.3</pdfbox.version>
     </properties>
 
     <dependencies>
@@ -93,6 +94,13 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
             <version>${aws-sdk.version}</version>
+        </dependency>
+
+        <!-- Apache PDFBox (Per-page background logo watermarking & metadata) -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
 
         <!-- Testing -->

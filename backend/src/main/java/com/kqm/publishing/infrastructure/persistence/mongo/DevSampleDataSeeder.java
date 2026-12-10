@@ -4,6 +4,7 @@ import com.kqm.publishing.common.security.HmacUtil;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.*;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
 import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
+import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,6 +59,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
     private final AdminMongoRepository adminRepo;
     private final PasswordEncoder passwordEncoder;
     private final CloudinaryImageService cloudinaryImageService;
+    private final PdfLogoWatermarkService pdfLogoWatermarkService;
 
     @Value("${app.bootstrap.sample-customer-email:7095835048@jss.demo}")
     private String sampleCustomerEmail;
@@ -83,7 +85,8 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         WishlistMongoRepository wishlistRepo,
         AdminMongoRepository adminRepo,
         PasswordEncoder passwordEncoder,
-        CloudinaryImageService cloudinaryImageService
+        CloudinaryImageService cloudinaryImageService,
+        PdfLogoWatermarkService pdfLogoWatermarkService
     ) {
         this.categoryRepo = categoryRepo;
         this.authorRepo = authorRepo;
@@ -100,6 +103,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         this.adminRepo = adminRepo;
         this.passwordEncoder = passwordEncoder;
         this.cloudinaryImageService = cloudinaryImageService;
+        this.pdfLogoWatermarkService = pdfLogoWatermarkService;
     }
 
     @Override
@@ -354,7 +358,9 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         Color accentTone,
         List<PageSeed> pages
     ) throws Exception {
-        byte[] pdfBytes = buildValidPdfBytes(title, "Dr. Siva Kumar, MBBS, MD (Pathology)", pages);
+        byte[] pdfBytes = pdfLogoWatermarkService.applyBackgroundLogoWatermark(
+            buildValidPdfBytes(title, "Dr. Siva Kumar, MBBS, MD (Pathology)", pages)
+        );
         Path pdfFile = Path.of("local-dev-storage").resolve(pdfObjectKey).toAbsolutePath().normalize();
         Files.createDirectories(pdfFile.getParent());
         Files.write(pdfFile, pdfBytes);
