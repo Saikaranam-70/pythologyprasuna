@@ -84,7 +84,13 @@ app:
     from-address: ${MAIL_FROM:noreply@pathologyprasunna.com}
     fcm-enabled: ${FCM_ENABLED:false}
     apns-enabled: ${APNS_ENABLED:false}
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+    folder: ${CLOUDINARY_FOLDER:kqm-publishing}
   bootstrap:
     seed-enabled: true
     seed-sample-data: ${SEED_SAMPLE_DATA:false}
+    reset-sample-data: ${SEED_RESET_SAMPLE_DATA:false}
     sample-customer-email: ${SAMPLE_CUSTOMER_EMAIL:7095835048@jss.demo}

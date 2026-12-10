@@ -1,6 +1,7 @@
 package com.kqm.publishing.common.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.util.List;
 
@@ -11,8 +12,23 @@ public record AppProperties(
     Security security,
     Razorpay razorpay,
     Storage storage,
-    Notifications notifications
+    Notifications notifications,
+    Cloudinary cloudinary
 ) {
+    @ConstructorBinding
+    public AppProperties {}
+
+    public AppProperties(
+        Brand brand,
+        Cors cors,
+        Security security,
+        Razorpay razorpay,
+        Storage storage,
+        Notifications notifications
+    ) {
+        this(brand, cors, security, razorpay, storage, notifications, null);
+    }
+
     public record Brand(String name, String domain, String mobileAppName, String supportEmail) {}
     public record Cors(List<String> allowedOrigins) {}
     public record Security(
@@ -40,5 +56,11 @@ public record AppProperties(
         String fromAddress,
         boolean fcmEnabled,
         boolean apnsEnabled
+    ) {}
+    public record Cloudinary(
+        String cloudName,
+        String apiKey,
+        String apiSecret,
+        String folder
     ) {}
 }

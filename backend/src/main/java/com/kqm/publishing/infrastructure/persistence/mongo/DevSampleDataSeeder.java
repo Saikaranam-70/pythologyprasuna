@@ -3,6 +3,7 @@ package com.kqm.publishing.infrastructure.persistence.mongo;
 import com.kqm.publishing.common.security.HmacUtil;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.*;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
+import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +13,16 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -41,14 +52,21 @@ public class DevSampleDataSeeder implements CommandLineRunner {
     private final UserProfileMongoRepository profileRepo;
     private final OrderMongoRepository orderRepo;
     private final EntitlementMongoRepository entitlementRepo;
+    private final ReadingProgressMongoRepository progressRepo;
+    private final ReviewMongoRepository reviewRepo;
+    private final WishlistMongoRepository wishlistRepo;
     private final AdminMongoRepository adminRepo;
     private final PasswordEncoder passwordEncoder;
+    private final CloudinaryImageService cloudinaryImageService;
 
     @Value("${app.bootstrap.sample-customer-email:7095835048@jss.demo}")
     private String sampleCustomerEmail;
 
     @Value("${app.bootstrap.sample-admin-password:KqmAdmin@2026}")
     private String sampleAdminPassword;
+
+    @Value("${app.bootstrap.reset-sample-data:false}")
+    private boolean resetSampleData;
 
     public DevSampleDataSeeder(
         CategoryMongoRepository categoryRepo,
@@ -60,8 +78,12 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         UserProfileMongoRepository profileRepo,
         OrderMongoRepository orderRepo,
         EntitlementMongoRepository entitlementRepo,
+        ReadingProgressMongoRepository progressRepo,
+        ReviewMongoRepository reviewRepo,
+        WishlistMongoRepository wishlistRepo,
         AdminMongoRepository adminRepo,
-        PasswordEncoder passwordEncoder
+        PasswordEncoder passwordEncoder,
+        CloudinaryImageService cloudinaryImageService
     ) {
         this.categoryRepo = categoryRepo;
         this.authorRepo = authorRepo;
@@ -72,24 +94,45 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         this.profileRepo = profileRepo;
         this.orderRepo = orderRepo;
         this.entitlementRepo = entitlementRepo;
+        this.progressRepo = progressRepo;
+        this.reviewRepo = reviewRepo;
+        this.wishlistRepo = wishlistRepo;
         this.adminRepo = adminRepo;
         this.passwordEncoder = passwordEncoder;
+        this.cloudinaryImageService = cloudinaryImageService;
     }
 
     @Override
     public void run(String... args) {
         try {
-            cleanupLegacySampleSlugs();
+            if (resetSampleData) {
+                resetAllCatalogAndSampleData();
+            } else {
+                cleanupLegacySampleSlugs();
+            }
             String authorId = ensureAuthorId();
             Map<String, String> categories = seedCategories();
             List<BookDoc> books = seedPdfBooks(authorId, categories);
             seedCoupon();
-            seedDemoReader(books, sampleCustomerEmail, "7095835048");
+            String demoUserId = seedDemoReader(books, sampleCustomerEmail, "7095835048");
+            seedVerifiedSampleReviews(books, demoUserId);
             seedSampleAdmin();
-            log.info("DevSampleDataSeeder ready with {} PDF books for demo user 7095835048.", books.size());
+            log.info("DevSampleDataSeeder ready with {} books for demo user 7095835048.", books.size());
         } catch (Exception ex) {
             log.warn("DevSampleDataSeeder encountered an error: {}", ex.getMessage());
         }
+    }
+
+    private void resetAllCatalogAndSampleData() {
+        log.info("SEED_RESET_SAMPLE_DATA=true -> Clearing existing catalog, orders, entitlements, progress, wishlists, and reviews...");
+        reviewRepo.deleteAll();
+        wishlistRepo.deleteAll();
+        progressRepo.deleteAll();
+        entitlementRepo.deleteAll();
+        orderRepo.deleteAll();
+        versionRepo.deleteAll();
+        bookRepo.deleteAll();
+        categoryRepo.deleteAll();
     }
 
     private void cleanupLegacySampleSlugs() {
@@ -156,6 +199,8 @@ public class DevSampleDataSeeder implements CommandLineRunner {
             true, true, true,
             "Structured study manual covering reversible and irreversible cellular injury, intracellular accumulations, hemodynamic disorders, and acute versus chronic inflammation.",
             "books/general-pathology-cellular-injury.pdf",
+            new Color(14, 31, 59),
+            new Color(159, 23, 37),
             List.of(
                 new PageSeed("Chapter 1: Cellular Adaptation",
                     "Normal cellular homeostasis balances physiological demand against metabolic capacity. Under sustained stress, cells undergo hyperplasia, hypertrophy, atrophy, or metaplasia. Understanding reversible swelling versus mitochondrial permeability collapse establishes the foundation of diagnostic pathology."),
@@ -178,9 +223,11 @@ public class DevSampleDataSeeder implements CommandLineRunner {
             310,
             119900,
             94900L,
-            true, false, true,
+            true, true, true,
             "Practical reference integrating peripheral smear morphology, reticulocyte production indices, bone marrow aspirate interpretation, and coagulation cascade evaluation.",
             "books/clinical-hematology-marrow-atlas.pdf",
+            new Color(75, 16, 36),
+            new Color(201, 154, 59),
             List.of(
                 new PageSeed("Chapter 1: Microcytic & Macrocytic Anemias",
                     "Mean corpuscular volume and red cell distribution width distinguish iron deficiency, thalassemia trait, and anemia of chronic inflammation. Reticulocyte production index separates marrow hypoproliferation from peripheral hemolysis."),
@@ -201,9 +248,11 @@ public class DevSampleDataSeeder implements CommandLineRunner {
             280,
             99900,
             79900L,
-            false, true, false,
+            true, true, false,
             "Benchtop review of cardiovascular, pulmonary, hepatobiliary, renal, and endocrine biopsy specimens with gross and microscopic teaching points.",
             "books/systemic-histopathology-manual.pdf",
+            new Color(18, 52, 92),
+            new Color(201, 154, 59),
             List.of(
                 new PageSeed("Chapter 1: Cardiovascular & Pulmonary Specimens",
                     "Histologic grading of myocardial infarction evolution correlates neutrophil infiltration at 24 hours with granulation tissue at day 10 and dense collagen scarring by week 6."),
@@ -221,10 +270,12 @@ public class DevSampleDataSeeder implements CommandLineRunner {
             "978-93-00001-04-5",
             220,
             89900,
-            null,
-            false, false, true,
+            74900L,
+            true, false, true,
             "Focused reference on smear preparation, Romanowsky and Papanicolaou staining characteristics, thyroid Bethesda categories, and lymph node FNAC interpretation.",
             "books/diagnostic-cytopathology-handbook.pdf",
+            new Color(14, 62, 58),
+            new Color(223, 181, 91),
             List.of(
                 new PageSeed("Chapter 1: Cytologic Staining & Artifacts",
                     "Air-dried Giemsa smears emphasize cytoplasmic granules and stromal metachromasia, while alcohol-fixed Papanicolaou smears preserve crisp chromatin detail and nucleoli."),
@@ -233,7 +284,53 @@ public class DevSampleDataSeeder implements CommandLineRunner {
             )
         );
 
-        return List.of(b1, b2, b3, b4);
+        BookDoc b5 = upsertPdfBook(
+            "immunopathology-clinical-genetics",
+            "Immunopathology & Molecular Diagnostics",
+            "Hypersensitivity, Autoimmunity & Biomarkers",
+            authorId,
+            List.of(cats.get("medical-education"), cats.get("clinical-education")),
+            "978-93-00001-05-2",
+            264,
+            109900,
+            84900L,
+            false, true, true,
+            "Bridging immune effector pathways, HLA associations, transplant rejection grading, and modern diagnostic immunohistochemistry panels.",
+            "books/immunopathology-clinical-genetics.pdf",
+            new Color(44, 24, 72),
+            new Color(201, 154, 59),
+            List.of(
+                new PageSeed("Chapter 1: Hypersensitivity Reactions",
+                    "Types I through IV hypersensitivity encompass IgE mast cell degranulation, antibody-mediated cytotoxicity, immune complex vasculitis, and T-cell delayed effector responses."),
+                new PageSeed("Chapter 2: Immunohistochemistry Workflows",
+                    "Lineage-specific cytokeratins, CD markers, and Ki-67 proliferation indices refine tumor subtyping and prognostic stratification.")
+            )
+        );
+
+        BookDoc b6 = upsertPdfBook(
+            "rapid-pathology-revision-compendium",
+            "High-Yield Pathology Revision Compendium",
+            "Exam-Focused Case Vignettes & Tables",
+            authorId,
+            List.of(cats.get("reference-books"), cats.get("medical-education")),
+            "978-93-00001-06-9",
+            195,
+            69900,
+            49900L,
+            false, true, false,
+            "Structured rapid-revision guide organizing high-yield pathology comparisons, stain tables, and clinical case stems for exam mastery.",
+            "books/rapid-pathology-revision-compendium.pdf",
+            new Color(30, 41, 59),
+            new Color(185, 28, 28),
+            List.of(
+                new PageSeed("Chapter 1: High-Yield Stains & Bodies",
+                    "Special stains including PAS, Prussian blue, Congo red, Ziehl-Neelsen, and silver methenamine highlight pathognomonic storage and infectious inclusions."),
+                new PageSeed("Chapter 2: Clinical Case Correlations",
+                    "Integrating lab values with histopathologic findings builds rapid diagnostic confidence across OSCE and postgraduate examinations.")
+            )
+        );
+
+        return List.of(b1, b2, b3, b4, b5, b6);
     }
 
     private record PageSeed(String heading, String body) {}
@@ -253,6 +350,8 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         boolean newRelease,
         String synopsis,
         String pdfObjectKey,
+        Color primaryTone,
+        Color accentTone,
         List<PageSeed> pages
     ) throws Exception {
         byte[] pdfBytes = buildValidPdfBytes(title, "Dr. Siva Kumar, MBBS, MD (Pathology)", pages);
@@ -272,12 +371,19 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         book.setPageCount(pages.size());
         book.setPublicationDate("2026-12-01");
         book.setSynopsis(synopsis);
+
+        StringBuilder fullOverview = new StringBuilder();
+        for (PageSeed p : pages) {
+            fullOverview.append(p.heading()).append("\n").append(p.body()).append("\n\n");
+        }
+        book.setDescriptionHtml(fullOverview.toString().trim());
+
         book.setHighlights(List.of(
-            "PDF format optimized for JSS mobile reading",
-            "Includes " + pages.size() + " structured study chapters",
-            "Supports bookmarks, personal notes, and progress sync"
+            "Structured digital edition crafted for comfortable study in JSS",
+            "Includes " + pages.size() + " focused learning chapters by Dr. Siva Kumar",
+            "Supports bookmarks, highlights, reading themes, and progress sync"
         ));
-        book.setTags(List.of("Pathology", "Medical Education", "PDF"));
+        book.setTags(List.of("Pathology", "Medical Education", "Digital Book"));
         book.setPriceMinor(priceMinor);
         book.setDiscountPriceMinor(discountPriceMinor);
         book.setCurrency("INR");
@@ -288,7 +394,20 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         book.setBestseller(bestseller);
         book.setNewRelease(newRelease);
         book.setFormat("PDF");
-        book.setCoverUrl(null);
+
+        // Upload clean hardcover artwork to Cloudinary if not already a Cloudinary URL
+        String existingCover = book.getCoverUrl();
+        if (cloudinaryImageService.isConfigured() && (existingCover == null || !existingCover.contains("res.cloudinary.com"))) {
+            try {
+                byte[] coverPng = renderHardcoverCoverPng(title, subtitle, primaryTone, accentTone);
+                String secureUrl = cloudinaryImageService.uploadImage(coverPng, slug + ".png", "image/png", "covers", slug);
+                book.setCoverUrl(secureUrl);
+                log.info("Uploaded Cloudinary cover for {}: {}", slug, secureUrl);
+            } catch (Exception ex) {
+                log.warn("Cloudinary cover upload skipped for {}: {}", slug, ex.getMessage());
+            }
+        }
+
         book.setUpdatedAt(Instant.now());
         bookRepo.save(book);
 
@@ -327,7 +446,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         }
     }
 
-    private void seedDemoReader(List<BookDoc> books, String emailRaw, String phoneNumber) {
+    private String seedDemoReader(List<BookDoc> books, String emailRaw, String phoneNumber) {
         String email = emailRaw.trim().toLowerCase();
         UserDoc user = userRepo.findByEmailIgnoreCase(email).orElseGet(() -> {
             UserDoc u = new UserDoc();
@@ -339,7 +458,9 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         profile.setUserId(user.getId());
         profile.setFullName("Demo Reader (" + phoneNumber + ")");
         profile.setPhone(phoneNumber);
+        profile.setInstitutionOrRole("Pathology Resident");
         profile.setCountry("India");
+        profile.setProfileCompleted(true);
         profileRepo.save(profile);
 
         if (books.size() >= 2) {
@@ -362,7 +483,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
                     return orderRepo.save(o).getId();
                 });
 
-            // Unlock first 2 PDF books; leave books 3 & 4 for testing live in-app purchase
+            // Unlock first 2 books & record opening reading progress; leave books 3-6 unpurchased for QA testing
             for (int i = 0; i < 2; i++) {
                 String bookId = books.get(i).getId();
                 if (entitlementRepo.findByUserIdAndBookIdAndStatus(user.getId(), bookId, "ACTIVE").isEmpty()) {
@@ -375,8 +496,153 @@ public class DevSampleDataSeeder implements CommandLineRunner {
                     ent.setGrantedAt(Instant.now());
                     entitlementRepo.save(ent);
                 }
+                if (progressRepo.findByUserIdAndBookId(user.getId(), bookId).isEmpty()) {
+                    ReadingProgressDoc prog = new ReadingProgressDoc();
+                    prog.setUserId(user.getId());
+                    prog.setBookId(bookId);
+                    prog.setCurrentPage(1);
+                    prog.setTotalPages(books.get(i).getPageCount() != null ? books.get(i).getPageCount() : 4);
+                    prog.setPercentComplete(25.0);
+                    prog.setCurrentLocation("page:1");
+                    prog.setTotalReadingSeconds(120);
+                    prog.setLastReadAt(Instant.now());
+                    progressRepo.save(prog);
+                }
             }
         }
+        return user.getId();
+    }
+
+    private void seedVerifiedSampleReviews(List<BookDoc> books, String demoUserId) {
+        if (books.size() < 2) return;
+        seedSingleReview(
+            books.get(0),
+            demoUserId,
+            "Dr. Priya Nair",
+            5,
+            "Essential foundation for cellular pathology",
+            "Concise explanations of necrosis vs. apoptosis and acute inflammation. Very comfortable to read inside the JSS reader."
+        );
+        seedSingleReview(
+            books.get(1),
+            demoUserId,
+            "Dr.Karthik Reddy",
+            5,
+            "Practical smear & marrow correlations",
+            "Bridges peripheral smear findings with diagnostic workups clearly. Excellent quick reference for residents."
+        );
+    }
+
+    private void seedSingleReview(BookDoc book, String userId, String reviewerName, int rating, String title, String body) {
+        if (reviewRepo.findByBookIdAndUserId(book.getId(), userId).isEmpty()) {
+            ReviewDoc rev = new ReviewDoc();
+            rev.setBookId(book.getId());
+            rev.setBookTitle(book.getTitle());
+            rev.setBookSlug(book.getSlug());
+            rev.setUserId(userId);
+            rev.setReviewerName(reviewerName);
+            rev.setVerifiedPurchase(true);
+            rev.setRating(rating);
+            rev.setTitle(title);
+            rev.setBody(body);
+            rev.setModerationStatus("APPROVED");
+            reviewRepo.save(rev);
+        }
+        List<ReviewDoc> approved = reviewRepo.findByBookIdAndModerationStatusOrderByCreatedAtDesc(book.getId(), "APPROVED");
+        int count = approved.size();
+        double avg = count > 0 ? approved.stream().mapToInt(ReviewDoc::getRating).average().orElse(0.0) : 0.0;
+        book.setReviewCount(count);
+        book.setRatingAvg(Math.round(avg * 10.0) / 10.0);
+        bookRepo.save(book);
+    }
+
+    private byte[] renderHardcoverCoverPng(String title, String subtitle, Color primary, Color accent) throws Exception {
+        int w = 800;
+        int h = 1200;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+            Color deeper = new Color(
+                Math.max(8, (int) (primary.getRed() * 0.55)),
+                Math.max(12, (int) (primary.getGreen() * 0.55)),
+                Math.max(20, (int) (primary.getBlue() * 0.55))
+            );
+            g.setPaint(new GradientPaint(0, 0, primary, w, h, deeper));
+            g.fillRect(0, 0, w, h);
+
+            // Spine shadow along left edge
+            g.setPaint(new GradientPaint(0, 0, new Color(0, 0, 0, 120), 48, 0, new Color(0, 0, 0, 0)));
+            g.fillRect(0, 0, 48, h);
+
+            // Subtle cellular / scientific orbital motifs
+            g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 42));
+            g.setStroke(new BasicStroke(3f));
+            g.draw(new Ellipse2D.Double(460, 140, 280, 280));
+            g.draw(new Ellipse2D.Double(500, 180, 200, 200));
+            g.draw(new Ellipse2D.Double(80, 760, 240, 240));
+            g.setColor(new Color(255, 255, 255, 26));
+            g.fill(new Ellipse2D.Double(535, 215, 130, 130));
+
+            // Double gold border frame
+            g.setColor(accent);
+            g.setStroke(new BasicStroke(4f));
+            g.drawRect(36, 36, w - 72, h - 72);
+            g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 140));
+            g.setStroke(new BasicStroke(1.5f));
+            g.drawRect(50, 50, w - 100, h - 100);
+
+            // Publisher imprint header
+            g.setColor(new Color(245, 219, 152));
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 20));
+            g.drawString("KNOWLEDGE OF QUANTUM MEDICINE", 82, 118);
+
+            g.setColor(accent);
+            g.fillRect(82, 138, 120, 4);
+
+            // Center-upper Title block
+            g.setColor(Color.WHITE);
+            g.setFont(new Font(Font.SERIF, Font.BOLD, 54));
+            FontMetrics fmTitle = g.getFontMetrics();
+            int y = 370;
+            for (String line : wrapLines(title, 19)) {
+                g.drawString(line, 82, y);
+                y += fmTitle.getHeight() + 8;
+            }
+
+            if (subtitle != null && !subtitle.isBlank()) {
+                y += 18;
+                g.setColor(new Color(224, 232, 244));
+                g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 26));
+                for (String subLine : wrapLines(subtitle, 34)) {
+                    g.drawString(subLine, 82, y);
+                    y += 36;
+                }
+            }
+
+            // Center-bottom divider & JSS Edition seal
+            g.setColor(accent);
+            g.fillRect(82, 930, w - 164, 2);
+
+            g.setColor(new Color(245, 219, 152));
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 20));
+            g.drawString("JSS DIGITAL EDITION", 82, 985);
+
+            // Dr. Siva Kumar attribution
+            g.setColor(Color.WHITE);
+            g.setFont(new Font(Font.SERIF, Font.BOLD, 34));
+            g.drawString("Dr. Siva Kumar", 82, 1052);
+            g.setColor(new Color(210, 222, 240));
+            g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 22));
+            g.drawString("MBBS, MD (Pathology)  |  Professor of Pathology", 82, 1094);
+        } finally {
+            g.dispose();
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", out);
+        return out.toByteArray();
     }
 
     private void seedSampleAdmin() {

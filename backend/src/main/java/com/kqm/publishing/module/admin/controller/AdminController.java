@@ -6,6 +6,7 @@ import com.kqm.publishing.common.security.AuthenticatedPrincipal;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.*;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
 import com.kqm.publishing.module.audit.service.AuditService;
+import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
 import com.kqm.publishing.module.devices.service.DeviceService;
 import com.kqm.publishing.module.orders.service.OrderPaymentService;
@@ -45,6 +46,7 @@ public class AdminController {
     private final DeviceService deviceService;
     private final OrderPaymentService orderPaymentService;
     private final ObjectStoragePort objectStorage;
+    private final CloudinaryImageService cloudinaryImageService;
     private final AuditService auditService;
 
     public AdminController(
@@ -65,6 +67,7 @@ public class AdminController {
         DeviceService deviceService,
         OrderPaymentService orderPaymentService,
         ObjectStoragePort objectStorage,
+        CloudinaryImageService cloudinaryImageService,
         AuditService auditService
     ) {
         this.bookRepo = bookRepo;
@@ -84,6 +87,7 @@ public class AdminController {
         this.deviceService = deviceService;
         this.orderPaymentService = orderPaymentService;
         this.objectStorage = objectStorage;
+        this.cloudinaryImageService = cloudinaryImageService;
         this.auditService = auditService;
     }
 
@@ -211,21 +215,58 @@ public class AdminController {
             }
         };
         String fileName = "cover-" + UUID.randomUUID() + ext;
+        String mimeType = ct.isBlank() ? ("png".equals(ext.substring(1)) ? "image/png" : "image/jpeg") : ct;
         try {
             byte[] bytes = file.getBytes();
-            Path coversDir = Path.of("local-dev-storage", "covers").toAbsolutePath().normalize();
-            Files.createDirectories(coversDir);
-            Files.write(coversDir.resolve(fileName), bytes);
-            if (objectStorage.isExternalStorageConfigured()) {
-                objectStorage.putPublicObject("covers/" + fileName, new java.io.ByteArrayInputStream(bytes), bytes.length, ct.isBlank() ? "image/jpeg" : ct);
+            String coverUrl;
+            if (cloudinaryImageService.isConfigured()) {
+                coverUrl = cloudinaryImageService.uploadImage(bytes, fileName, mimeType, "covers", null);
+            } else {
+                Path coversDir = Path.of("local-dev-storage", "covers").toAbsolutePath().normalize();
+                Files.createDirectories(coversDir);
+                Files.write(coversDir.resolve(fileName), bytes);
+                if (objectStorage.isExternalStorageConfigured()) {
+                    objectStorage.putPublicObject("covers/" + fileName, new java.io.ByteArrayInputStream(bytes), bytes.length, mimeType);
+                }
+                coverUrl = "/api/v1/books/covers/" + fileName;
             }
-            String coverUrl = "/api/v1/books/covers/" + fileName;
             auditService.record("ADMIN", principal.userId(), http.getRemoteAddr(), "COVER_UPLOADED", "BOOK_COVER", fileName, coverUrl);
             return ApiResponse.ok(Map.of("coverUrl", coverUrl, "fileName", fileName));
         } catch (AppException ex) {
             throw ex;
         } catch (Exception ex) {
             throw AppException.badRequest("COVER_UPLOAD_FAILED", "Unable to store cover image: " + ex.getMessage());
+        }
+    }
+
+    @PostMapping("/authors/portrait-upload")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMINISTRATOR','BOOK_MANAGER')")
+    public ApiResponse<Map<String, String>> uploadAuthorPortrait(
+        @AuthenticationPrincipal AuthenticatedPrincipal principal,
+        @RequestParam("file") MultipartFile file,
+        HttpServletRequest http
+    ) {
+        if (file == null || file.isEmpty()) {
+            throw AppException.badRequest("EMPTY_FILE", "Please select a portrait image file.");
+        }
+        String ct = file.getContentType() != null ? file.getContentType().toLowerCase() : "image/jpeg";
+        String ext = ct.contains("png") ? ".png" : ct.contains("webp") ? ".webp" : ".jpg";
+        String fileName = "author-" + UUID.randomUUID() + ext;
+        try {
+            byte[] bytes = file.getBytes();
+            String portraitUrl;
+            if (cloudinaryImageService.isConfigured()) {
+                portraitUrl = cloudinaryImageService.uploadImage(bytes, fileName, ct, "authors", null);
+            } else {
+                Path coversDir = Path.of("local-dev-storage", "covers").toAbsolutePath().normalize();
+                Files.createDirectories(coversDir);
+                Files.write(coversDir.resolve(fileName), bytes);
+                portraitUrl = "/api/v1/books/covers/" + fileName;
+            }
+            auditService.record("ADMIN", principal.userId(), http.getRemoteAddr(), "PORTRAIT_UPLOADED", "AUTHOR_PORTRAIT", fileName, portraitUrl);
+            return ApiResponse.ok(Map.of("portraitUrl", portraitUrl, "fileName", fileName));
+        } catch (Exception ex) {
+            throw AppException.badRequest("PORTRAIT_UPLOAD_FAILED", "Unable to upload portrait: " + ex.getMessage());
         }
     }
 

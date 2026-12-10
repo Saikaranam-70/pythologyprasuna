@@ -11,8 +11,9 @@ This repository includes a root Blueprint at [render.yaml](../../render.yaml) an
 4. Fill in required `sync: false` secrets:
    - `MONGODB_URI`: MongoDB Atlas standard/seed connection string (`mongodb://...` or `mongodb+srv://...`)
    - `CORS_ALLOWED_ORIGINS`: include your Vercel website & admin URLs plus custom domain, e.g. `https://*.vercel.app,https://pathologyprasunna.com,https://www.pathologyprasunna.com,https://admin.pathologyprasunna.com`
+   - Cloudinary permanent cover & portrait storage: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER=kqm-publishing`
    - Optional for demo testing: `DEV_FIXED_OTP=123456`, `ADMIN_MFA_REQUIRED=false`, `SEED_SAMPLE_DATA=true`
-   - Optional production object storage (`STORAGE_*`) & `RAZORPAY_*` keys.
+   - Optional production book storage (`STORAGE_*`) & `RAZORPAY_*` keys.
 
 ### Render Port & Health Notes
 - `backend/src/main/resources/application.yml` binds `${PORT:${SERVER_PORT:8080}}` so Render's dynamic `PORT` works automatically.

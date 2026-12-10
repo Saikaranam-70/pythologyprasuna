@@ -7,7 +7,7 @@ RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN addgroup -S kqm && adduser -S kqm -G kqm
+RUN apk add --no-cache fontconfig ttf-dejavu && addgroup -S kqm && adduser -S kqm -G kqm
 COPY --from=build /app/target/*.jar app.jar
 RUN mkdir -p /app/local-dev-storage && chown -R kqm:kqm /app
 USER kqm

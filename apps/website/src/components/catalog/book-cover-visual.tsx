@@ -1,3 +1,6 @@
+"use client";
+
+import React, { useState } from "react";
 import { BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,9 +34,10 @@ export function BookCoverVisual({
   size = "md",
   className,
 }: BookCoverVisualProps) {
+  const [imgFailed, setImgFailed] = useState(false);
   const resolvedCover = resolveWebsiteCoverUrl(coverUrl);
 
-  if (resolvedCover) {
+  if (resolvedCover && !imgFailed) {
     return (
       <div
         className={cn(
@@ -45,6 +49,7 @@ export function BookCoverVisual({
         <img
           src={resolvedCover}
           alt={title}
+          onError={() => setImgFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
       </div>
