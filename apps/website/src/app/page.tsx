@@ -31,7 +31,7 @@ import {
 } from "@/lib/api/catalog";
 import { BRAND } from "@/lib/brand";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
 export default async function HomePage() {
   const [
@@ -366,9 +366,8 @@ export default async function HomePage() {
                         {Array.from({ length: 5 }).map((_, i) => (
                           <Star
                             key={i}
-                            className={`h-4 w-4 ${
-                              i < rev.rating ? "fill-gold text-gold" : "text-line-strong"
-                            }`}
+                            className={`h-4 w-4 ${i < rev.rating ? "fill-gold text-gold" : "text-line-strong"
+                              }`}
                           />
                         ))}
                       </div>

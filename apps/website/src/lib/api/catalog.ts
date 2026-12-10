@@ -47,21 +47,21 @@ export async function fetchBooks(params: BookQueryParams = {}): Promise<Paginate
   qs.set("size", String(params.size ?? 12));
 
   const res = await apiFetch<PaginatedResponse<Book>>(`/books?${qs.toString()}`, {
-    cache: "no-store",
+    next: { revalidate: 15 },
   });
   return res.success && res.data ? res.data : EMPTY_BOOK_PAGE;
 }
 
 export async function fetchBookBySlug(slug: string): Promise<Book | null> {
   const res = await apiFetch<Book>(`/books/${encodeURIComponent(slug)}`, {
-    cache: "no-store",
+    next: { revalidate: 15 },
   });
   return res.success ? res.data : null;
 }
 
 export async function fetchPublishedCategories(): Promise<BookCategory[]> {
   const res = await apiFetch<BookCategory[]>("/categories", {
-    cache: "no-store",
+    next: { revalidate: 15 },
   });
   if (!res.success || !res.data) return [];
   return res.data.filter((cat) => cat.publishedBookCount > 0);
@@ -69,7 +69,7 @@ export async function fetchPublishedCategories(): Promise<BookCategory[]> {
 
 export async function fetchFeaturedCollections(): Promise<BookCollection[]> {
   const res = await apiFetch<BookCollection[]>("/cms/public/COLLECTIONS", {
-    cache: "no-store",
+    next: { revalidate: 15 },
   });
   return res.success && res.data ? res.data : [];
 }
@@ -79,14 +79,14 @@ export async function fetchApprovedReviews(bookId?: string): Promise<VerifiedRev
     ? `/reviews/book/${encodeURIComponent(bookId)}`
     : "/reviews/recent-verified";
   const res = await apiFetch<VerifiedReview[]>(path, {
-    cache: "no-store",
+    next: { revalidate: 15 },
   });
   return res.success && res.data ? res.data : [];
 }
 
 export async function fetchPublicCms(): Promise<PublicCmsPayload> {
   const res = await apiFetch<PublicCmsPayload>("/cms/public/HOME_BUNDLE", {
-    cache: "no-store",
+    next: { revalidate: 15 },
   });
   return res.success && res.data ? res.data : {};
 }

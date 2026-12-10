@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/new-releases" },
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
 export default async function NewReleasesPage() {
   const [books, categories] = await Promise.all([

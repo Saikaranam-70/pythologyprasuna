@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/about" },
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
 export default async function AboutPage() {
   const [cms, authorBooksRes, fallbackBooksRes] = await Promise.all([

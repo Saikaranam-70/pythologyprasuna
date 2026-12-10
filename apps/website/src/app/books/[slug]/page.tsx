@@ -26,7 +26,7 @@ import { Card } from "@/components/ui/card";
 import { BRAND } from "@/lib/brand";
 import { computeDiscountPercent, formatPriceMinor } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
 interface BookDetailPageProps {
   params: Promise<{ slug: string }>;
