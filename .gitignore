@@ -1,0 +1,52 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Environment & Secrets (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+
+# Node / Next.js (Website & Admin)
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+
+# Java / Spring Boot / Maven
+backend/target/
+backend/local-dev-storage/
+*.jar
+*.war
+*.class
+
+# Android
+apps/android/.gradle/
+apps/android/build/
+apps/android/*/build/
+apps/android/local.properties
+*.apk
+*.aab
+
+# iOS
+apps/ios/.build/
+apps/ios/DerivedData/
+*.xcuserstate
+*.ipa
+
+# Logs & Temp
+*.log
+logs/
+tmp/

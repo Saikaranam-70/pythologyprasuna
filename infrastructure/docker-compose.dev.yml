@@ -1,0 +1,74 @@
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: kqm-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: kqm_publishing
+    volumes:
+      - kqm_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: kqm-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - kqm_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: kqm-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY:-kqm_minio_dev}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY:-kqm_minio_dev_secret}
+    command: server /data --console-address ":9001"
+    volumes:
+      - kqm_minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${STORAGE_ACCESS_KEY:-kqm_minio_dev} $${STORAGE_SECRET_KEY:-kqm_minio_dev_secret};
+      mc mb --ignore-existing local/kqm-public-assets;
+      mc mb --ignore-existing local/kqm-private-books;
+      mc anonymous set download local/kqm-public-assets;
+      mc anonymous set none local/kqm-private-books;
+      exit 0;
+      "
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: kqm-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  kqm_mongo_data:
+  kqm_redis_data:
+  kqm_minio_data:

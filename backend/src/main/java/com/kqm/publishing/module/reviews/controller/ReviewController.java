@@ -1,0 +1,143 @@
+package com.kqm.publishing.module.reviews.controller;
+
+import com.kqm.publishing.common.api.ApiResponse;
+import com.kqm.publishing.common.exception.AppException;
+import com.kqm.publishing.common.security.AuthenticatedPrincipal;
+import com.kqm.publishing.infrastructure.persistence.mongo.document.BookDoc;
+import com.kqm.publishing.infrastructure.persistence.mongo.document.ReviewDoc;
+import com.kqm.publishing.infrastructure.persistence.mongo.document.UserProfileDoc;
+import com.kqm.publishing.infrastructure.persistence.mongo.repository.BookMongoRepository;
+import com.kqm.publishing.infrastructure.persistence.mongo.repository.ReadingProgressMongoRepository;
+import com.kqm.publishing.infrastructure.persistence.mongo.repository.ReviewMongoRepository;
+import com.kqm.publishing.infrastructure.persistence.mongo.repository.UserProfileMongoRepository;
+import com.kqm.publishing.module.entitlements.service.EntitlementService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/reviews")
+public class ReviewController {
+    private final ReviewMongoRepository reviewRepo;
+    private final EntitlementService entitlementService;
+    private final UserProfileMongoRepository profileRepo;
+    private final BookMongoRepository bookRepo;
+    private final ReadingProgressMongoRepository progressRepo;
+
+    public ReviewController(
+        ReviewMongoRepository reviewRepo,
+        EntitlementService entitlementService,
+        UserProfileMongoRepository profileRepo,
+        BookMongoRepository bookRepo,
+        ReadingProgressMongoRepository progressRepo
+    ) {
+        this.reviewRepo = reviewRepo;
+        this.entitlementService = entitlementService;
+        this.profileRepo = profileRepo;
+        this.bookRepo = bookRepo;
+        this.progressRepo = progressRepo;
+    }
+
+    public record SubmitReviewRequest(
+        @NotBlank String bookId,
+        @Min(1) @Max(5) int rating,
+        @NotBlank String title,
+        @NotBlank String body
+    ) {}
+
+    @GetMapping("/book/{bookId}")
+    public ApiResponse<List<ReviewDoc>> forBook(@PathVariable String bookId) {
+        return ApiResponse.ok(reviewRepo.findByBookIdAndModerationStatusOrderByCreatedAtDesc(bookId, "APPROVED"));
+    }
+
+    @GetMapping("/recent-verified")
+    public ApiResponse<List<ReviewDoc>> recentVerified() {
+        List<ReviewDoc> recent = reviewRepo.findTop10ByModerationStatusOrderByCreatedAtDesc("APPROVED");
+        for (ReviewDoc rev : recent) {
+            if ((rev.getBookTitle() == null || rev.getBookTitle().isBlank()) && rev.getBookId() != null) {
+                bookRepo.findById(rev.getBookId()).ifPresent(b -> {
+                    rev.setBookTitle(b.getTitle());
+                    rev.setBookSlug(b.getSlug());
+                });
+            }
+        }
+        return ApiResponse.ok(recent);
+    }
+
+    @PostMapping
+    public ApiResponse<ReviewDoc> submit(
+        @AuthenticationPrincipal AuthenticatedPrincipal principal,
+        @Valid @RequestBody SubmitReviewRequest req
+    ) {
+        BookDoc book = bookRepo.findById(req.bookId())
+            .orElseThrow(() -> AppException.notFound("BOOK_NOT_FOUND", "Book not found."));
+
+        // Strictly verify BOTH purchase entitlement AND actual reading usage in JSS
+        if (!entitlementService.hasActiveEntitlement(principal.userId(), req.bookId())) {
+            throw AppException.forbidden(
+                "REVIEW_PURCHASE_REQUIRED",
+                "Only readers who purchased this book can submit a rating or review."
+            );
+        }
+        boolean hasOpenedAndUsed = progressRepo.findByUserIdAndBookId(principal.userId(), req.bookId())
+            .map(p -> p.getCurrentPage() >= 1 || p.getPercentComplete() > 0 || p.getTotalReadingSeconds() > 0)
+            .orElse(false);
+        if (!hasOpenedAndUsed) {
+            throw AppException.forbidden(
+                "REVIEW_USAGE_REQUIRED",
+                "Please open and start reading this book in your JSS Library before rating or reviewing."
+            );
+        }
+
+        boolean verifiedPurchase = true;
+
+        String reviewerName = profileRepo.findByUserId(principal.userId())
+            .map(UserProfileDoc::getFullName)
+            .filter(name -> name != null && !name.isBlank())
+            .orElse("JSS Reader");
+
+        ReviewDoc doc = reviewRepo.findByBookIdAndUserId(req.bookId(), principal.userId())
+            .orElseGet(ReviewDoc::new);
+        doc.setBookId(req.bookId());
+        doc.setBookTitle(book.getTitle());
+        doc.setBookSlug(book.getSlug());
+        doc.setUserId(principal.userId());
+        doc.setReviewerName(reviewerName);
+        doc.setVerifiedPurchase(verifiedPurchase);
+        doc.setRating(req.rating());
+        doc.setTitle(req.title().trim());
+        doc.setBody(req.body().trim());
+        doc.setModerationStatus("APPROVED");
+        doc.setUpdatedAt(Instant.now());
+        ReviewDoc saved = reviewRepo.save(doc);
+
+        List<ReviewDoc> approved = reviewRepo.findByBookIdAndModerationStatusOrderByCreatedAtDesc(req.bookId(), "APPROVED");
+        int count = approved.size();
+        double avg = count > 0
+            ? approved.stream().mapToInt(ReviewDoc::getRating).average().orElse(0.0)
+            : 0.0;
+        book.setReviewCount(count);
+        book.setRatingAvg(Math.round(avg * 10.0) / 10.0);
+        book.setUpdatedAt(Instant.now());
+        bookRepo.save(book);
+
+        return ApiResponse.ok(saved);
+    }
+
+    @PostMapping("/{reviewId}/report")
+    public ApiResponse<Map<String, Boolean>> report(@PathVariable String reviewId) {
+        ReviewDoc doc = reviewRepo.findById(reviewId)
+            .orElseThrow(() -> AppException.notFound("REVIEW_NOT_FOUND", "Review not found."));
+        doc.setModerationStatus("FLAGGED");
+        doc.setUpdatedAt(Instant.now());
+        reviewRepo.save(doc);
+        return ApiResponse.ok(Map.of("reported", true));
+    }
+}
