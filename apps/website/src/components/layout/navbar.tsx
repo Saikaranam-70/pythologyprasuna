@@ -81,7 +81,7 @@ export function Navbar() {
 
   const navLinkClass = (active: boolean) =>
     cn(
-      "inline-flex items-center gap-1.5 rounded-md px-2.5 xl:px-3 py-1.5 text-[13px] font-medium transition-all duration-200 whitespace-nowrap",
+      "inline-flex items-center gap-1 rounded-md px-2 xl:px-3 py-1.5 text-[12px] xl:text-[13px] font-medium transition-all duration-200 whitespace-nowrap",
       active
         ? "bg-gradient-to-b from-[#2663E6] to-[#1641A6] text-white font-semibold border border-cyan-300/40 shadow-[0_0_16px_rgba(37,99,235,0.55)]"
         : "text-[#D4E0F7] hover:text-white hover:bg-white/8"

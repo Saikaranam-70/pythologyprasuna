@@ -57,19 +57,40 @@ export function BrandLogo({
       </span>
 
       {variant !== "compact" && (
-        <span className="flex flex-col justify-center leading-tight min-w-0">
-          <span
-            className={cn(
-              "font-serif text-[12px] sm:text-[13.5px] font-bold tracking-[0.04em] transition-colors truncate",
-              titleColor
-            )}
-          >
-            KNOWLEDGE OF QUANTUM MEDICINE
-          </span>
+        <span className="flex flex-col justify-center leading-[1.08] min-w-0">
+          {isDark ? (
+            <>
+              <span
+                className={cn(
+                  "font-serif text-[12.5px] sm:text-[14px] font-bold tracking-[0.04em] transition-colors whitespace-nowrap",
+                  titleColor
+                )}
+              >
+                KNOWLEDGE OF
+              </span>
+              <span
+                className={cn(
+                  "font-serif text-[12.5px] sm:text-[14px] font-bold tracking-[0.04em] transition-colors whitespace-nowrap",
+                  titleColor
+                )}
+              >
+                QUANTUM MEDICINE
+              </span>
+            </>
+          ) : (
+            <span
+              className={cn(
+                "font-serif text-[12px] sm:text-[13.5px] font-bold tracking-[0.04em] transition-colors truncate",
+                titleColor
+              )}
+            >
+              KNOWLEDGE OF QUANTUM MEDICINE
+            </span>
+          )}
           {showSubtitle && (
             <span
               className={cn(
-                "mt-0.5 text-[8.5px] sm:text-[9.5px] font-semibold tracking-[0.11em] uppercase truncate",
+                "mt-0.5 text-[7.5px] sm:text-[8.5px] font-semibold tracking-[0.11em] uppercase truncate",
                 subtitleColor
               )}
             >

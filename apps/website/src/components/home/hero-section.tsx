@@ -63,7 +63,7 @@ export function HeroSection({
     <section className="relative overflow-hidden bg-[#040B24] text-white">
       <HeroVisuals />
 
-      <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:pl-28 xl:pl-36 lg:pr-8 pt-7 sm:pt-10 lg:pt-12 pb-20 sm:pb-24 lg:pb-28">
+      <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:pl-[116px] xl:pl-[158px] 2xl:pl-[164px] lg:pr-8 pt-7 sm:pt-10 lg:pt-11 pb-20 sm:pb-24 lg:pb-28">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-9 lg:gap-6">
           {/* Left Content Column */}
           <motion.div
@@ -143,7 +143,7 @@ export function HeroSection({
         </div>
 
         {/* Four Compact Feature Highlights */}
-        <div className="relative z-20 mt-8 lg:mt-6 max-w-4xl">
+        <div className="relative z-20 mt-8 lg:mt-6 max-w-[740px]">
           <FeatureHighlights />
         </div>
       </div>

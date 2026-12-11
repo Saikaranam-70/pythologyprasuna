@@ -20,8 +20,8 @@ export function HeroVisuals() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_24%_44%,rgba(4,10,34,0.78)_0%,rgba(4,10,34,0.44)_52%,rgba(4,10,34,0.22)_100%)]" />
       <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#040A20]/70 to-transparent" />
 
-      {/* Far-left Microscope peeking cleanly from left viewport edge */}
-      <div className="hidden lg:block absolute -left-14 xl:-left-10 2xl:-left-4 top-[56px] xl:top-[44px] w-[195px] xl:w-[235px] 2xl:w-[265px] z-[4]">
+      {/* Far-left Microscope peeking cleanly from left viewport edge without covering copy */}
+      <div className="hidden lg:block absolute -left-[78px] xl:-left-[74px] 2xl:-left-[54px] top-[56px] xl:top-[44px] w-[170px] xl:w-[210px] 2xl:w-[235px] z-[4]">
         <Image
           src="/assets/hero/microscope.png"
           alt=""
