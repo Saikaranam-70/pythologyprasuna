@@ -109,8 +109,55 @@ body {
   box-shadow: var(--shadow-book);
 }
 
+@keyframes kqm-float {
+  0%,
+  100% {
+    transform: translateY(0px) translateZ(0);
+  }
+  50% {
+    transform: translateY(-9px) translateZ(0);
+  }
+}
+
+@keyframes kqm-float-slow {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1.2deg);
+  }
+}
+
+@keyframes kqm-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-kqm-float {
+  animation: kqm-float 5.5s ease-in-out infinite;
+}
+
+.animate-kqm-float-slow {
+  animation: kqm-float-slow 7s ease-in-out infinite;
+}
+
+.animate-kqm-glow {
+  animation: kqm-glow-pulse 4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .animate-kqm-float,
+  .animate-kqm-float-slow,
+  .animate-kqm-glow {
+    animation: none !important;
   }
 }

@@ -10,14 +10,13 @@ import {
   Star,
 } from "lucide-react";
 import { HeroSection } from "@/components/home/hero-section";
-import { FeaturedBooksStrip } from "@/components/home/featured-books-strip";
+import { FeaturedBooks } from "@/components/home/featured-books";
 import { JssAppPromo } from "@/components/home/jss-app-promo";
 import { NewsletterForm } from "@/components/home/newsletter-form";
 import { BookCard } from "@/components/catalog/book-card";
 import { CategoryCard } from "@/components/catalog/category-card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { HorizontalShelf } from "@/components/ui/horizontal-shelf";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -73,29 +72,8 @@ export default async function HomePage() {
         featuredBooks={heroBooks}
       />
 
-      {/* 2. Featured / Published Books from DB */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
-        <SectionHeading
-          eyebrow="Curated Catalog"
-          title="Featured Books"
-          ctaLabel="View all books"
-          ctaHref="/books"
-          tone="crimson"
-        />
-
-        {featuredBooks.length > 0 ? (
-          <Reveal>
-            <FeaturedBooksStrip books={featuredBooks} />
-          </Reveal>
-        ) : (
-          <EmptyState
-            title="Official Publications Preparing for Release"
-            description={`Verified digital editions authored and curated by ${BRAND.doctor.name} will appear here live as soon as they are published in the Admin Panel.`}
-            primaryAction={{ label: "Browse Catalog Portal", href: "/books" }}
-            secondaryAction={{ label: "Read Publisher Profile", href: "/about" }}
-          />
-        )}
-      </section>
+      {/* 2. Featured / Published Books Carousel Section */}
+      <FeaturedBooks books={featuredBooks} />
 
       {/* 3. Dr. Siva Kumar Editorial Introduction */}
       <section className="border-y border-line bg-subtle/55 py-10 sm:py-12">

@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import Link from "next/link";
-import Image from "next/image";
-import gsap from "gsap";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, BookOpen, CalendarClock, ShieldCheck, Smartphone } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { BookCoverVisual } from "@/components/catalog/book-cover-visual";
+import { ArrowRight, Atom, BookOpen, Play } from "lucide-react";
+import { HeroVisuals } from "./hero-visuals";
+import { BookShowcase } from "./book-showcase";
+import { DoctorProfileCard } from "./doctor-profile-card";
+import { FeatureHighlights } from "./feature-highlights";
 import { BRAND } from "@/lib/brand";
 import type { Book } from "@/lib/types/publishing";
 
@@ -17,30 +17,34 @@ interface HeroSectionProps {
   featuredBooks?: Book[];
 }
 
-function EditorialHeroHeading({ heading }: { heading: string }) {
+function HeroEditorialHeadline({ heading }: { heading: string }) {
   const defaultTitle = "Explore Knowledge. Expand Understanding.";
   if (heading.trim() === defaultTitle) {
     return (
-      <h1 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-5xl xl:text-[3.4rem] xl:leading-[1.08]">
-        Explore <span className="text-crimson">Knowledge.</span>
+      <h1 className="font-serif text-[2.25rem] sm:text-[3rem] lg:text-[3.2rem] xl:text-[3.75rem] font-bold leading-[1.06] tracking-[-0.015em] text-white">
+        Explore{" "}
+        <span className="bg-gradient-to-b from-[#FFE388] via-[#F5C542] to-[#D99B1C] bg-clip-text text-transparent">
+          Knowledge.
+        </span>
         <br />
-        Expand <span className="text-crimson">Understanding.</span>
+        Expand{" "}
+        <span className="bg-gradient-to-b from-[#FFE388] via-[#F5C542] to-[#D99B1C] bg-clip-text text-transparent">
+          Understanding.
+        </span>
       </h1>
     );
   }
 
   const words = heading.trim().split(/\s+/);
-  if (words.length <= 2) {
-    return (
-      <h1 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-5xl xl:text-[3.4rem] xl:leading-[1.08]">
-        {heading}
-      </h1>
-    );
-  }
-  const tail = words.pop();
+  const lastWord = words.length > 1 ? words.pop() : "";
   return (
-    <h1 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-5xl xl:text-[3.4rem] xl:leading-[1.08]">
-      {words.join(" ")} <span className="text-crimson">{tail}</span>
+    <h1 className="font-serif text-[2.25rem] sm:text-[3rem] lg:text-[3.2rem] xl:text-[3.75rem] font-bold leading-[1.06] tracking-[-0.015em] text-white">
+      {words.join(" ")}{" "}
+      {lastWord && (
+        <span className="bg-gradient-to-b from-[#FFE388] via-[#F5C542] to-[#D99B1C] bg-clip-text text-transparent">
+          {lastWord}
+        </span>
+      )}
     </h1>
   );
 }
@@ -50,273 +54,142 @@ export function HeroSection({
   subheading = "Discover educational books and learning resources from Knowledge of Quantum Medicine.",
   featuredBooks = [],
 }: HeroSectionProps) {
-  const bookStageRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
 
-  // Strictly display real DB books from backend (no hardcoded fake book titles)
   const primaryBook = featuredBooks[0] ?? null;
   const secondaryBook = featuredBooks[1] ?? null;
 
-  useEffect(() => {
-    if (prefersReducedMotion || !bookStageRef.current) return;
-
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        ".hero-book-volume",
-        { y: 14, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.75,
-          ease: "power3.out",
-          stagger: 0.12,
-        }
-      );
-
-      gsap.to(".hero-book-primary", {
-        y: -6,
-        duration: 3.6,
-        repeat: -1,
-        yoyo: true,
-        ease: "sine.inOut",
-      });
-    }, bookStageRef);
-
-    return () => ctx.revert();
-  }, [prefersReducedMotion]);
-
   return (
-    <section className="relative overflow-x-clip border-b border-line bg-gradient-to-br from-canvas via-canvas to-subtle">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 top-8 h-[24rem] w-[38rem] rounded-[3.5rem] border border-gold/20 opacity-65"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-20 h-[28rem] w-[28rem] rounded-full bg-gold/10 blur-3xl"
-      />
+    <section className="relative overflow-hidden bg-[#040B24] text-white">
+      <HeroVisuals />
 
-      <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-9 sm:px-6 sm:py-12 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-14">
-        {/* Left Editorial Column */}
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="lg:col-span-6 space-y-5"
-        >
-          <div className="inline-flex items-center gap-2 rounded-full border border-gold/35 bg-surface px-3.5 py-1 shadow-xs">
-            <span className="relative h-5 w-5 overflow-hidden rounded-full bg-white">
-              <Image
-                src={BRAND.logo.compact}
-                alt={BRAND.logo.alt}
-                fill
-                sizes="20px"
-                className="object-contain"
+      <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:pl-28 xl:pl-36 lg:pr-8 pt-7 sm:pt-10 lg:pt-12 pb-20 sm:pb-24 lg:pb-28">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-9 lg:gap-6">
+          {/* Left Content Column */}
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
+            className="lg:col-span-6 space-y-5 relative z-20"
+          >
+            {/* Brand Pill Badge */}
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-300/25 bg-[#091842]/80 px-3.5 py-1.5 backdrop-blur-md shadow-[0_0_20px_rgba(37,99,235,0.2)]">
+              <Atom className="h-4 w-4 shrink-0 text-[#F5C542]" aria-hidden="true" />
+              <span className="text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.13em] text-white/95">
+                {BRAND.name}
+              </span>
+            </div>
+
+            {/* Serif Title + Signature Glowing Pink/Red Beam Underline */}
+            <div className="space-y-3">
+              <HeroEditorialHeadline heading={heading} />
+              <div
+                aria-hidden="true"
+                className="h-[3px] w-64 sm:w-[23.5rem] max-w-full rounded-full bg-gradient-to-r from-[#FF275C] via-[#F43F8E] to-transparent shadow-[0_0_16px_rgba(255,39,92,0.9)]"
               />
-            </span>
-            <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-ink-secondary">
-              {BRAND.name}
-            </span>
-          </div>
-
-          <EditorialHeroHeading heading={heading} />
-
-          <p className="max-w-xl font-reading text-base leading-relaxed text-ink-secondary sm:text-lg">
-            {subheading} Guided by{" "}
-            <strong className="font-semibold text-crimson">{BRAND.doctor.name}</strong>,{" "}
-            {BRAND.doctor.qualifications} &ndash; {BRAND.doctor.designation} with{" "}
-            {BRAND.doctor.teachingExperience}.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Link href="/books">
-              <Button variant="primary" size="lg" className="px-6">
-                Explore Books <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-            <Link href="/about">
-              <Button variant="outline" size="lg" className="px-5">
-                Discover More <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-
-          {/* Compact Ecosystem Trust Strip */}
-          <div className="grid gap-3 pt-5 sm:grid-cols-3 border-t border-line/90">
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold/35 bg-surface text-crimson">
-                <BookOpen className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink">
-                  Digital Editions
-                </p>
-                <p className="text-xs leading-snug text-ink-muted">
-                  Curated academic books
-                </p>
-              </div>
             </div>
 
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold/35 bg-surface text-crimson">
-                <Smartphone className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink">
-                  {BRAND.mobileAppName} Mobile Reader
-                </p>
-                <p className="text-xs leading-snug text-ink-muted">
-                  Native Android &amp; iOS study
-                </p>
-              </div>
+            {/* Supporting Bio Description */}
+            <p className="max-w-[33rem] text-sm sm:text-[15.5px] leading-relaxed text-[#D4E0FA]">
+              {subheading} Guided by{" "}
+              <strong className="font-semibold text-[#F6C84C]">
+                {BRAND.doctor.name}
+              </strong>
+              , {BRAND.doctor.qualifications} &ndash;{" "}
+              {BRAND.doctor.designation} with {BRAND.doctor.teachingExperience}.
+            </p>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <Link
+                href="/books"
+                className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-pink-300/40 bg-gradient-to-r from-[#FF2A5F] via-[#E81D5A] to-[#C8114A] px-6 sm:px-7 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(244,36,87,0.58)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_34px_rgba(244,36,87,0.82)] hover:brightness-105"
+              >
+                <BookOpen className="h-4 w-4 shrink-0" />
+                <span>Explore Books</span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
+              </Link>
+
+              <Link
+                href="/about"
+                className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-blue-200/35 bg-[#0A1840]/75 px-6 text-sm font-semibold text-white backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/65 hover:bg-[#102359]/85"
+              >
+                <Play className="h-3.5 w-3.5 fill-white text-white shrink-0" />
+                <span>Discover More</span>
+              </Link>
             </div>
+          </motion.div>
 
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold/35 bg-surface text-crimson">
-                <ShieldCheck className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink">
-                  Exclusive to {BRAND.mobileAppName}
-                </p>
-                <p className="text-xs leading-snug text-ink-muted">
-                  Purchase &amp; read in-app
-                </p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Right Pedestal & Real Database Book Showcase + Dr. Siva Kumar Credential Badge */}
-        <div
-          ref={bookStageRef}
-          className="lg:col-span-6 relative flex flex-col items-center justify-center pt-2 pb-6"
-        >
-          <div className="relative w-full max-w-[31rem] flex flex-col items-center">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-4 h-64 w-64 rounded-full bg-gold/15 blur-3xl"
-            />
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 120 180"
-              className="pointer-events-none hidden sm:block absolute left-4 bottom-20 h-32 w-20 text-gold/40"
-              fill="currentColor"
-            >
-              <path d="M58 175 C56 125, 42 78, 12 20 C24 38, 36 52, 48 64 C32 62, 18 68, 6 78 C22 80, 38 86, 52 98 C34 98, 18 106, 8 118 C24 118, 40 124, 54 138 C56 150, 56 164, 58 175 Z" />
-            </svg>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 120 180"
-              className="pointer-events-none hidden sm:block absolute right-4 bottom-24 h-32 w-20 text-gold/40 scale-x-[-1]"
-              fill="currentColor"
-            >
-              <path d="M58 175 C56 125, 42 78, 12 20 C24 38, 36 52, 48 64 C32 62, 18 68, 6 78 C22 80, 38 86, 52 98 C34 98, 18 106, 8 118 C24 118, 40 124, 54 138 C56 150, 56 164, 58 175 Z" />
-            </svg>
-
-            {primaryBook ? (
-              <div className="relative z-10 flex items-end justify-center gap-2 sm:gap-5 px-2 sm:px-4 pt-2 max-w-full">
-                <Link
-                  href={`/books/${encodeURIComponent(primaryBook.slug)}`}
-                  className="hero-book-volume hero-book-primary block w-36 sm:w-48 transition-transform duration-300 hover:-translate-y-1.5"
-                  style={{ transform: "perspective(900px) rotateY(8deg)" }}
-                >
-                  <BookCoverVisual
-                    title={primaryBook.title}
-                    author={primaryBook.authors.map((a) => a.name).join(", ") || BRAND.doctor.name}
-                    format={primaryBook.format || "BOOK"}
-                    coverUrl={primaryBook.coverUrl}
-                    badgeLabel="JSS EDITION"
-                    size="hero"
-                    priority
-                    className="w-full"
-                  />
-                </Link>
-
-                {secondaryBook && (
-                  <Link
-                    href={`/books/${encodeURIComponent(secondaryBook.slug)}`}
-                    className="hero-book-volume block w-32 sm:w-42 -ml-2 sm:-ml-4 mb-1 sm:mb-2 transition-transform duration-300 hover:-translate-y-1.5"
-                    style={{ transform: "perspective(900px) rotateY(-10deg)" }}
-                  >
-                    <BookCoverVisual
-                      title={secondaryBook.title}
-                      author={secondaryBook.authors.map((a) => a.name).join(", ") || BRAND.doctor.name}
-                      format={secondaryBook.format || "BOOK"}
-                      coverUrl={secondaryBook.coverUrl}
-                      badgeLabel={secondaryBook.isBestseller ? "Bestseller" : "Edition"}
-                      size="md"
-                      className="w-full"
-                    />
-                  </Link>
-                )}
-              </div>
-            ) : (
-              /* When catalog DB has 0 books yet, display Official Brand Imprint Crest (no fake book titles) */
-              <div className="hero-book-volume hero-book-primary relative z-10 flex h-72 w-56 flex-col items-center justify-between rounded-r-xl rounded-l-[4px] border border-gold/55 bg-navy p-6 text-center text-white shadow-book">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">
-                  Official Imprint
-                </span>
-                <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gold/60 bg-white p-1">
-                  <Image
-                    src={BRAND.logo.primary}
-                    alt={BRAND.logo.alt}
-                    fill
-                    sizes="96px"
-                    className="object-contain"
-                  />
-                </div>
-                <div>
-                  <p className="font-serif text-sm font-bold text-white">
-                    {BRAND.name}
-                  </p>
-                  <p className="text-[11px] text-gold-soft mt-1">{BRAND.domain}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Marble Ivory Plinth Pedestal */}
-            <div
-              aria-hidden="true"
-              className="relative z-0 -mt-2 h-6 sm:h-7 w-[88%] max-w-[25rem] rounded-[100%] border border-gold/30 bg-gradient-to-b from-white via-[#EDE6D8] to-[#D4CBB8] shadow-[0_16px_32px_-10px_rgba(16,30,52,0.25)]"
+          {/* Right Book Showcase + Golden Podium + Floating Doctor Card */}
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.08 }}
+            className="lg:col-span-6 relative z-20 flex flex-col items-center pb-2 sm:pb-8 lg:pb-6"
+          >
+            <BookShowcase
+              primaryBookHref={
+                primaryBook ? `/books/${encodeURIComponent(primaryBook.slug)}` : "/books"
+              }
+              secondaryBookHref={
+                secondaryBook
+                  ? `/books/${encodeURIComponent(secondaryBook.slug)}`
+                  : "/books"
+              }
             />
 
-            {/* Floating Navy Dr. Siva Kumar Credential Card */}
-            <Link
-              href="/about"
-              className="group relative z-20 mt-6 sm:-mt-3 mx-auto sm:mx-0 sm:self-end sm:mr-2 w-full max-w-[22.5rem] rounded-2xl border border-gold/45 bg-navy px-4 sm:px-5 py-3.5 pr-24 sm:pr-28 text-white shadow-[0_16px_36px_-10px_rgba(16,30,52,0.45)] transition-transform duration-200 hover:-translate-y-0.5"
-            >
-              <div className="space-y-0.5">
-                <p className="font-serif text-base sm:text-lg font-bold text-white leading-tight group-hover:text-gold-soft transition-colors">
-                  {BRAND.doctor.name}
-                </p>
-                <p className="text-xs font-semibold text-gold-soft">
-                  {BRAND.doctor.qualifications}
-                </p>
-                <p className="text-xs text-white/80">
-                  {BRAND.doctor.designation}
-                </p>
-                <div className="pt-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-2.5 py-0.5 text-[10.5px] sm:text-[11px] font-medium text-white/90">
-                    <CalendarClock className="h-3 w-3 text-gold-soft shrink-0" />
-                    {BRAND.doctor.teachingExperience}
-                  </span>
-                </div>
-              </div>
-
-              <div className="absolute -top-5 sm:-top-6 right-3 sm:right-4 h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-[3px] border-gold-soft bg-[#E8EEF5] ring-4 ring-navy shadow-xl">
-                <Image
-                  src={BRAND.doctor.portrait}
-                  alt={BRAND.doctor.portraitAlt}
-                  fill
-                  sizes="96px"
-                  className="object-cover object-top"
-                  priority
-                />
-              </div>
-            </Link>
-          </div>
+            <DoctorProfileCard className="w-full max-w-[340px] mt-4 sm:mt-0 sm:absolute sm:-bottom-2 sm:right-2 xl:right-0 z-30" />
+          </motion.div>
         </div>
+
+        {/* Four Compact Feature Highlights */}
+        <div className="relative z-20 mt-8 lg:mt-6 max-w-4xl">
+          <FeatureHighlights />
+        </div>
+      </div>
+
+      {/* Flowing Curved Cyan/Purple/White Wave Transition into Featured Books */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-[-1px] z-20 overflow-hidden leading-none"
+      >
+        {/* Soft luminous cyan & purple edge glow beneath the hero */}
+        <div className="absolute inset-x-0 bottom-2 h-16 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/20 to-cyan-400/25 blur-2xl" />
+        <svg
+          viewBox="0 0 1440 112"
+          preserveAspectRatio="none"
+          className="relative block h-14 sm:h-20 lg:h-[96px] w-full"
+        >
+          <defs>
+            <linearGradient id="kqm-wave-rim" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.65" />
+              <stop offset="50%" stopColor="#A855F7" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.65" />
+            </linearGradient>
+          </defs>
+
+          {/* Backlit translucent wave layer */}
+          <path
+            d="M0,48 C280,96 560,6 920,52 C1180,86 1340,42 1440,22 L1440,112 L0,112 Z"
+            fill="rgba(56, 189, 248, 0.22)"
+          />
+          <path
+            d="M0,62 C320,104 620,18 980,62 C1210,90 1355,48 1440,34 L1440,112 L0,112 Z"
+            fill="rgba(168, 85, 247, 0.16)"
+          />
+          {/* Luminous glowing crest stroke */}
+          <path
+            d="M0,64 C320,106 625,22 990,66 C1225,94 1360,52 1440,38"
+            fill="none"
+            stroke="url(#kqm-wave-rim)"
+            strokeWidth="3"
+          />
+          {/* Foreground Light Lavender/White Wave */}
+          <path
+            d="M0,66 C320,108 625,24 990,68 C1225,96 1360,54 1440,40 L1440,112 L0,112 Z"
+            className="fill-[#F3F6FF] dark:fill-[#0C162B]"
+          />
+        </svg>
       </div>
     </section>
   );

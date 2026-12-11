@@ -9,6 +9,7 @@ interface BrandLogoProps {
   className?: string;
   showSubtitle?: boolean;
   tone?: "default" | "onDark";
+  subtitleText?: string;
 }
 
 export function BrandLogo({
@@ -17,28 +18,40 @@ export function BrandLogo({
   className,
   showSubtitle = true,
   tone = "default",
+  subtitleText,
 }: BrandLogoProps) {
-  const titleColor =
-    tone === "onDark"
-      ? "text-white group-hover:text-gold-soft"
-      : "text-ink group-hover:text-crimson";
-  const subtitleColor =
-    tone === "onDark" ? "text-white/70" : "text-ink-muted";
+  const isDark = tone === "onDark";
+  const titleColor = isDark
+    ? "text-white group-hover:text-[#F5C542]"
+    : "text-ink group-hover:text-crimson";
+  const subtitleColor = isDark ? "text-[#8FA9DB]" : "text-ink-muted";
 
   const content = (
-    <span className={cn("inline-flex items-center gap-2 sm:gap-2.5 group min-w-0 max-w-full", className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-2.5 sm:gap-3 group min-w-0 max-w-full",
+        className
+      )}
+    >
       <span
         className={cn(
-          "relative shrink-0 overflow-hidden rounded-full border border-gold/55 bg-white shadow-xs transition-transform duration-200 group-hover:scale-[1.03]",
-          variant === "crest" ? "h-14 w-14" : variant === "compact" ? "h-9 w-9" : "h-9 w-9 sm:h-10 sm:w-10"
+          "relative shrink-0 overflow-hidden rounded-full transition-transform duration-200 group-hover:scale-[1.03]",
+          isDark
+            ? "border border-[#F5C542]/70 bg-[#081537] shadow-[0_0_16px_rgba(245,197,66,0.28)]"
+            : "border border-gold/55 bg-white shadow-xs",
+          variant === "crest"
+            ? "h-14 w-14"
+            : variant === "compact"
+            ? "h-9 w-9"
+            : "h-10 w-10 sm:h-11 sm:w-11"
         )}
       >
         <Image
           src={variant === "crest" ? BRAND.logo.primary : BRAND.logo.compact}
           alt={BRAND.logo.alt}
           fill
-          sizes={variant === "crest" ? "56px" : "40px"}
-          className="object-contain p-0.5"
+          sizes={variant === "crest" ? "56px" : "44px"}
+          className={cn("object-contain", isDark ? "p-0.5 rounded-full" : "p-0.5")}
           priority
         />
       </span>
@@ -47,7 +60,7 @@ export function BrandLogo({
         <span className="flex flex-col justify-center leading-tight min-w-0">
           <span
             className={cn(
-              "font-serif text-[11px] sm:text-[13px] font-bold tracking-[0.02em] sm:tracking-[0.03em] truncate transition-colors",
+              "font-serif text-[12px] sm:text-[13.5px] font-bold tracking-[0.04em] transition-colors truncate",
               titleColor
             )}
           >
@@ -56,11 +69,12 @@ export function BrandLogo({
           {showSubtitle && (
             <span
               className={cn(
-                "text-[8.5px] sm:text-[9.5px] font-medium tracking-[0.08em] sm:tracking-[0.12em] uppercase truncate",
+                "mt-0.5 text-[8.5px] sm:text-[9.5px] font-semibold tracking-[0.11em] uppercase truncate",
                 subtitleColor
               )}
             >
-              {BRAND.doctor.name} &bull; {BRAND.doctor.qualifications}
+              {subtitleText ||
+                `${BRAND.doctor.name} • ${BRAND.doctor.qualifications}`}
             </span>
           )}
         </span>
@@ -71,7 +85,11 @@ export function BrandLogo({
   if (!href) return content;
 
   return (
-    <Link href={href} aria-label="Knowledge of Quantum Medicine Home" className="min-w-0 shrink">
+    <Link
+      href={href}
+      aria-label="Knowledge of Quantum Medicine Home"
+      className="min-w-0 shrink"
+    >
       {content}
     </Link>
   );
