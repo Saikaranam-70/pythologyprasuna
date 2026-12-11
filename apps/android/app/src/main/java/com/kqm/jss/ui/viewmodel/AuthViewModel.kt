@@ -97,6 +97,7 @@ class AuthViewModel @Inject constructor(
     fun onOtpChange(v: String) = _uiState.update { it.copy(otp = v.filter(Char::isDigit).take(6), errorMessage = null) }
 
     fun requestOtp() {
+        if (_uiState.value.isLoading) return
         val raw = _uiState.value.email.trim()
         val digitsOnly = raw.filter(Char::isDigit)
         val isValidPhone = digitsOnly.length in 10..15 && raw.replace(Regex("[\\s\\-+()]"), "").all(Char::isDigit)
@@ -256,7 +257,10 @@ class AuthViewModel @Inject constructor(
     fun logout() {
         viewModelScope.launch {
             repository.logout()
-            _uiState.value = AuthUiState(securityReport = integrityChecker.evaluateDeviceIntegrity())
+            _uiState.value = AuthUiState(
+                otpSent = false,
+                securityReport = integrityChecker.evaluateDeviceIntegrity()
+            )
         }
     }
 }

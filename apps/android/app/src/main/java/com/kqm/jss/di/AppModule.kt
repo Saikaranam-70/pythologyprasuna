@@ -51,8 +51,8 @@ object AppModule {
         }
 
         val refreshClient = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
             .build()
 
         val tokenAuthenticator = Authenticator { _, response ->
@@ -100,15 +100,15 @@ object AppModule {
         val builder = OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
             .authenticator(tokenAuthenticator)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
 
-        if (!BuildConfig.DEBUG) {
+        if (!BuildConfig.DEBUG && BuildConfig.TLS_PIN_SHA256.isNotBlank()) {
             val pinner = CertificatePinner.Builder()
-                .add(BuildConfig.PINNED_DOMAIN, "sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+                .add(BuildConfig.PINNED_DOMAIN, BuildConfig.TLS_PIN_SHA256)
                 .build()
             builder.certificatePinner(pinner)
-        } else {
+        } else if (BuildConfig.DEBUG) {
             builder.addInterceptor(HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC
             })

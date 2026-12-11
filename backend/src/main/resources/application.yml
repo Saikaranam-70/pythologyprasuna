@@ -1,5 +1,6 @@
 server:
   port: ${PORT:${SERVER_PORT:8080}}
+  forward-headers-strategy: framework
   error:
     include-message: never
     include-stacktrace: never
@@ -62,7 +63,7 @@ app:
     access-token-ttl-seconds: 900
     refresh-token-ttl-seconds: 2592000
     otp-ttl-seconds: 600
-    otp-cooldown-seconds: 60
+    otp-cooldown-seconds: ${OTP_COOLDOWN_SECONDS:15}
     otp-max-attempts: 5
     admin-mfa-required: ${ADMIN_MFA_REQUIRED:true}
     dev-fixed-otp: ${DEV_FIXED_OTP:}

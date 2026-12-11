@@ -23,7 +23,6 @@ public class AuthController {
         this.authService = authService;
     }
 
-
     public record OtpRequest(@NotBlank String email) {
     }
 
@@ -43,9 +42,21 @@ public class AuthController {
             @NotBlank @Pattern(regexp = "\\d{6}") String code) {
     }
 
+    private String clientIp(HttpServletRequest http) {
+        String xff = http.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            return xff.split(",")[0].trim();
+        }
+        String realIp = http.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
+        }
+        return http.getRemoteAddr();
+    }
+
     @PostMapping("/otp/request")
     public ApiResponse<Map<String, Boolean>> requestOtp(@Valid @RequestBody OtpRequest req, HttpServletRequest http) {
-        authService.requestCustomerOtp(req.email(), http.getRemoteAddr());
+        authService.requestCustomerOtp(req.email(), clientIp(http));
         return ApiResponse.ok(Map.of("sent", true));
     }
 
@@ -53,7 +64,7 @@ public class AuthController {
     public ApiResponse<AuthService.AuthTokenBundle> verifyOtp(@Valid @RequestBody OtpVerifyRequest req,
             HttpServletRequest http) {
         return ApiResponse
-                .ok(authService.verifyCustomerOtp(req.email(), req.otp(), req.deviceId(), http.getRemoteAddr()));
+                .ok(authService.verifyCustomerOtp(req.email(), req.otp(), req.deviceId(), clientIp(http)));
     }
 
     @PostMapping("/token/refresh")
@@ -70,12 +81,12 @@ public class AuthController {
     @PostMapping("/admin/login")
     public ApiResponse<AuthService.AdminLoginStepResponse> adminLogin(@Valid @RequestBody AdminLoginRequest req,
             HttpServletRequest http) {
-        return ApiResponse.ok(authService.adminLogin(req.email(), req.password(), http.getRemoteAddr()));
+        return ApiResponse.ok(authService.adminLogin(req.email(), req.password(), clientIp(http)));
     }
 
     @PostMapping("/admin/mfa/verify")
     public ApiResponse<AuthService.AuthTokenBundle> verifyAdminMfa(@Valid @RequestBody AdminMfaRequest req,
             HttpServletRequest http) {
-        return ApiResponse.ok(authService.verifyAdminMfa(req.mfaChallengeToken(), req.code(), http.getRemoteAddr()));
+        return ApiResponse.ok(authService.verifyAdminMfa(req.mfaChallengeToken(), req.code(), clientIp(http)));
     }
 }

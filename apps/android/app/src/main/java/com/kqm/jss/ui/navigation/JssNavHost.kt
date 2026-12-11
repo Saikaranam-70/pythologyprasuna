@@ -64,7 +64,9 @@ fun JssNavHost(
 
     LaunchedEffect(authState.isAuthenticated, authState.needsProfileCompletion) {
         if (authState.isAuthenticated) {
-            catalogVm.refreshCatalog()
+            if (catalogState.allBooks.isEmpty() && !catalogState.isLoading) {
+                catalogVm.refreshCatalog()
+            }
             readerVm.syncLibrary()
             if (currentRoute == "otp" || currentRoute == "login" || currentRoute == "device_verification") {
                 val dest = if (authState.needsProfileCompletion) "complete_profile" else "home"

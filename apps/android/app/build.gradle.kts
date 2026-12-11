@@ -18,19 +18,22 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val prodApiUrl = (project.findProperty("RENDER_API_URL") as String?)
+        val customApiUrl = (project.findProperty("RENDER_API_URL") as String?)
             ?: System.getenv("ANDROID_API_BASE_URL")
-            ?: "https://api.pathologyprasunna.com/api/v1/"
+        val prodApiUrl = customApiUrl ?: "https://api.pathologyprasunna.com/api/v1/"
         val prodHost = Regex("https?://([^/:]+)").find(prodApiUrl)?.groupValues?.getOrNull(1)
             ?: "api.pathologyprasunna.com"
+        val tlsPin = (project.findProperty("TLS_PIN_SHA256") as String?) ?: ""
         buildConfigField("String", "API_BASE_URL", "\"$prodApiUrl\"")
         buildConfigField("String", "PINNED_DOMAIN", "\"$prodHost\"")
+        buildConfigField("String", "TLS_PIN_SHA256", "\"$tlsPin\"")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -38,7 +41,9 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:8080/api/v1/\"")
+            val debugUrl = (project.findProperty("RENDER_API_URL") as String?)
+                ?: "http://127.0.0.1:8080/api/v1/"
+            buildConfigField("String", "API_BASE_URL", "\"$debugUrl\"")
         }
     }
 

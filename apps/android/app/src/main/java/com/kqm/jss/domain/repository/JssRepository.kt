@@ -115,6 +115,9 @@ class JssRepository @Inject constructor(
             if (ex.code() == 401) {
                 return "Session expired. Please sign out (Profile -> Settings) and sign in again with 7095835048."
             }
+            if (ex.code() == 429) {
+                return "Too many requests right now. Please wait 30 seconds and try again."
+            }
             return "Server returned error (${ex.code()})."
         }
         if (ex is EOFException || ex is ConnectException || ex is UnknownHostException || ex is SocketTimeoutException ||
@@ -278,7 +281,17 @@ class JssRepository @Inject constructor(
             if (cached != null) {
                 return@runCatching tokenData.format to cached
             }
-            val req = Request.Builder().url(tokenData.signedUrl).get().build()
+            val resolvedSignedUrl = if (
+                tokenData.signedUrl.contains("/api/v1/library/") &&
+                tokenData.signedUrl.contains("dev-content")
+            ) {
+                val baseOrigin = BuildConfig.API_BASE_URL.substringBefore("/api/").trimEnd('/')
+                val suffix = "/api/v1/library/" + tokenData.signedUrl.substringAfter("/api/v1/library/")
+                baseOrigin + suffix
+            } else {
+                tokenData.signedUrl
+            }
+            val req = Request.Builder().url(resolvedSignedUrl).get().build()
             okHttpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) error("Secure download failed (${resp.code})")
                 val bytes = resp.body?.bytes() ?: error("Empty book payload")

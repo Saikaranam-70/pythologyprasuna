@@ -54,6 +54,7 @@ class CatalogViewModel @Inject constructor(
     }
 
     fun refreshCatalog() {
+        if (_state.value.isLoading) return
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
             coroutineScope {

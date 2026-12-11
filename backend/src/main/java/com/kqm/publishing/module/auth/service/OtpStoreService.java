@@ -41,15 +41,21 @@ public class OtpStoreService {
             && devFixedOtp.matches("\\d{6}"))
             ? devFixedOtp
             : String.format("%06d", RANDOM.nextInt(1_000_000));
+        boolean devTestingBypass = !properties.notifications().mailEnabled()
+            && devFixedOtp != null
+            && devFixedOtp.matches("\\d{6}");
+        long effectiveCooldown = devTestingBypass ? 0L : properties.security().otpCooldownSeconds();
         String codeHash = HmacUtil.sha256Hex(normalizedEmail + ":" + code);
 
         if (redis != null) {
             try {
-                if (Boolean.TRUE.equals(redis.hasKey(cooldownKey))) {
-                    throw AppException.tooManyRequests("Please wait before requesting another verification code.");
+                if (effectiveCooldown > 0 && Boolean.TRUE.equals(redis.hasKey(cooldownKey))) {
+                    throw AppException.tooManyRequests("Please wait a moment before requesting another verification code.");
                 }
                 redis.opsForValue().set(otpKey, codeHash, Duration.ofSeconds(properties.security().otpTtlSeconds()));
-                redis.opsForValue().set(cooldownKey, "1", Duration.ofSeconds(properties.security().otpCooldownSeconds()));
+                if (effectiveCooldown > 0) {
+                    redis.opsForValue().set(cooldownKey, "1", Duration.ofSeconds(effectiveCooldown));
+                }
                 redis.opsForValue().set(attemptsKey, "0", Duration.ofSeconds(properties.security().otpTtlSeconds()));
                 return code;
             } catch (AppException ex) {
@@ -61,14 +67,14 @@ public class OtpStoreService {
 
         Instant now = Instant.now();
         LocalOtp existing = localStore.get(normalizedEmail);
-        if (existing != null && existing.cooldownUntil().isAfter(now)) {
-            throw AppException.tooManyRequests("Please wait before requesting another verification code.");
+        if (effectiveCooldown > 0 && existing != null && existing.cooldownUntil().isAfter(now)) {
+            throw AppException.tooManyRequests("Please wait a moment before requesting another verification code.");
         }
         localStore.put(normalizedEmail, new LocalOtp(
             codeHash,
             0,
             now.plusSeconds(properties.security().otpTtlSeconds()),
-            now.plusSeconds(properties.security().otpCooldownSeconds())
+            now.plusSeconds(effectiveCooldown)
         ));
         return code;
     }

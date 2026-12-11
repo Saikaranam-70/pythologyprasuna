@@ -106,8 +106,8 @@ public class AuthService {
 
     public void requestCustomerOtp(String rawEmail, String clientIp) {
         String email = normalizeCustomerIdentifier(rawEmail);
-        rateLimitService.checkLimit("otp-req:" + clientIp, 15, Duration.ofMinutes(10));
-        rateLimitService.checkLimit("otp-email:" + email, 5, Duration.ofMinutes(15));
+        rateLimitService.checkLimit("otp-req:" + clientIp, 60, Duration.ofMinutes(10));
+        rateLimitService.checkLimit("otp-email:" + email, 20, Duration.ofMinutes(15));
 
         UserDoc user = userRepo.findByEmailIgnoreCase(email).orElseGet(() -> {
             UserDoc created = new UserDoc();
@@ -131,7 +131,7 @@ public class AuthService {
 
     public AuthTokenBundle verifyCustomerOtp(String rawEmail, String otp, String deviceId, String clientIp) {
         String email = normalizeCustomerIdentifier(rawEmail);
-        rateLimitService.checkLimit("otp-verify:" + clientIp, 20, Duration.ofMinutes(10));
+        rateLimitService.checkLimit("otp-verify:" + clientIp, 60, Duration.ofMinutes(10));
 
         otpStore.verifyAndConsumeOtp(email, otp);
 
@@ -198,7 +198,7 @@ public class AuthService {
 
     public AdminLoginStepResponse adminLogin(String rawEmail, String password, String clientIp) {
         String email = rawEmail.trim().toLowerCase();
-        rateLimitService.checkLimit("admin-login:" + clientIp, 10, Duration.ofMinutes(15));
+        rateLimitService.checkLimit("admin-login:" + clientIp, 20, Duration.ofMinutes(15));
 
         AdminDoc admin = adminRepo.findByEmailIgnoreCase(email)
             .orElseThrow(() -> AppException.unauthorized("INVALID_CREDENTIALS", "Invalid admin credentials."));

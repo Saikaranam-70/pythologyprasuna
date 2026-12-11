@@ -47,34 +47,33 @@ public class LibraryAndContentController {
     private final AppProperties properties;
 
     public record LibraryBookItem(
-        BookCatalogService.BookDto book,
-        double percentComplete,
-        int currentPage,
-        Instant lastReadAt,
-        Instant grantedAt
-    ) {}
+            BookCatalogService.BookDto book,
+            double percentComplete,
+            int currentPage,
+            Instant lastReadAt,
+            Instant grantedAt) {
+    }
 
     public record ContentAccessTokenResponse(
-        String bookId,
-        String format,
-        String signedUrl,
-        Instant expiresAt,
-        String sha256,
-        String tocJson
-    ) {}
+            String bookId,
+            String format,
+            String signedUrl,
+            Instant expiresAt,
+            String sha256,
+            String tocJson) {
+    }
 
     public LibraryAndContentController(
-        EntitlementService entitlementService,
-        DeviceService deviceService,
-        BookMongoRepository bookRepo,
-        BookContentVersionMongoRepository versionRepo,
-        ReadingProgressMongoRepository progressRepo,
-        BookCatalogService catalogService,
-        ObjectStoragePort objectStorage,
-        RateLimitService rateLimitService,
-        AuditService auditService,
-        AppProperties properties
-    ) {
+            EntitlementService entitlementService,
+            DeviceService deviceService,
+            BookMongoRepository bookRepo,
+            BookContentVersionMongoRepository versionRepo,
+            ReadingProgressMongoRepository progressRepo,
+            BookCatalogService catalogService,
+            ObjectStoragePort objectStorage,
+            RateLimitService rateLimitService,
+            AuditService auditService,
+            AppProperties properties) {
         this.entitlementService = entitlementService;
         this.deviceService = deviceService;
         this.bookRepo = bookRepo;
@@ -91,44 +90,47 @@ public class LibraryAndContentController {
     public ApiResponse<List<LibraryBookItem>> myLibrary(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
         List<EntitlementDoc> active = entitlementService.getUserActiveEntitlements(principal.userId());
         List<LibraryBookItem> items = active.stream()
-            .map(e -> {
-                BookDoc book = bookRepo.findById(e.getBookId()).orElse(null);
-                if (book == null) return null;
-                ReadingProgressDoc prog = progressRepo.findByUserIdAndBookId(principal.userId(), book.getId()).orElse(null);
-                return new LibraryBookItem(
-                    catalogService.toDto(book),
-                    prog != null ? prog.getPercentComplete() : 0.0,
-                    prog != null ? prog.getCurrentPage() : 0,
-                    prog != null ? prog.getLastReadAt() : null,
-                    e.getGrantedAt()
-                );
-            })
-            .filter(item -> item != null)
-            .toList();
+                .map(e -> {
+                    BookDoc book = bookRepo.findById(e.getBookId()).orElse(null);
+                    if (book == null)
+                        return null;
+                    ReadingProgressDoc prog = progressRepo.findByUserIdAndBookId(principal.userId(), book.getId())
+                            .orElse(null);
+                    return new LibraryBookItem(
+                            catalogService.toDto(book),
+                            prog != null ? prog.getPercentComplete() : 0.0,
+                            prog != null ? prog.getCurrentPage() : 0,
+                            prog != null ? prog.getLastReadAt() : null,
+                            e.getGrantedAt());
+                })
+                .filter(item -> item != null)
+                .toList();
         return ApiResponse.ok(items);
     }
 
     @PostMapping("/{bookId}/access-token")
     public ApiResponse<ContentAccessTokenResponse> requestContentAccess(
-        @AuthenticationPrincipal AuthenticatedPrincipal principal,
-        @PathVariable String bookId,
-        HttpServletRequest http
-    ) {
-        rateLimitService.checkLimit("content-access:" + principal.userId(), 30, Duration.ofMinutes(10));
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable String bookId,
+            HttpServletRequest http) {
+        rateLimitService.checkLimit("content-access:" + principal.userId(), 120, Duration.ofMinutes(10));
 
         // 1. Verify active entitlement
         if (!entitlementService.hasActiveEntitlement(principal.userId(), bookId)) {
-            throw AppException.forbidden("NO_ENTITLEMENT", "You do not hold an active purchase entitlement for this book.");
+            throw AppException.forbidden("NO_ENTITLEMENT",
+                    "You do not hold an active purchase entitlement for this book.");
         }
 
         // 2. Verify session belongs to the ONE active mobile device
         if (!deviceService.isDeviceActiveForUser(principal.userId(), principal.deviceId())) {
-            throw AppException.forbidden("DEVICE_NOT_ACTIVE", "Content access requires an active registered JSS mobile device.");
+            throw AppException.forbidden("DEVICE_NOT_ACTIVE",
+                    "Content access requires an active registered JSS mobile device.");
         }
 
         // 3. Locate clean active content version
         BookContentVersionDoc version = versionRepo.findByBookIdAndActiveTrue(bookId)
-            .orElseThrow(() -> AppException.notFound("CONTENT_UNAVAILABLE", "Digital edition content is not uploaded yet."));
+                .orElseThrow(() -> AppException.notFound("CONTENT_UNAVAILABLE",
+                        "Digital edition content is not uploaded yet."));
 
         if (!"CLEAN".equals(version.getMalwareScanStatus())) {
             throw AppException.forbidden("CONTENT_QUARANTINED", "Book file failed security verification.");
@@ -140,43 +142,40 @@ public class LibraryAndContentController {
         if (signedUrl == null || signedUrl.contains("/private-signed-unavailable/")) {
             long expEpoch = expiresAt.getEpochSecond();
             String sig = HmacUtil.hmacSha256Hex(
-                principal.userId() + ":" + bookId + ":" + version.getObjectKey() + ":" + expEpoch,
-                properties.security().jwtSecret()
-            );
+                    principal.userId() + ":" + bookId + ":" + version.getObjectKey() + ":" + expEpoch,
+                    properties.security().jwtSecret());
             String baseOrigin = http.getScheme() + "://" + http.getServerName() +
-                ((http.getServerPort() == 80 || http.getServerPort() == 443) ? "" : ":" + http.getServerPort());
+                    ((http.getServerPort() == 80 || http.getServerPort() == 443) ? "" : ":" + http.getServerPort());
             signedUrl = baseOrigin + "/api/v1/library/" + bookId + "/dev-content?exp=" + expEpoch + "&sig=" + sig;
         }
 
         auditService.record(
-            "USER",
-            principal.userId(),
-            http.getRemoteAddr(),
-            "CONTENT_ACCESSED",
-            "BOOK",
-            bookId,
-            "Issued " + ttl.toSeconds() + "s signed access for device=" + principal.deviceId()
-        );
+                "USER",
+                principal.userId(),
+                http.getRemoteAddr(),
+                "CONTENT_ACCESSED",
+                "BOOK",
+                bookId,
+                "Issued " + ttl.toSeconds() + "s signed access for device=" + principal.deviceId());
 
         return ApiResponse.ok(new ContentAccessTokenResponse(
-            bookId,
-            version.getFormat(),
-            signedUrl,
-            expiresAt,
-            version.getSha256(),
-            version.getTocJson()
-        ));
+                bookId,
+                version.getFormat(),
+                signedUrl,
+                expiresAt,
+                version.getSha256(),
+                version.getTocJson()));
     }
 
     @GetMapping("/{bookId}/dev-content")
     public ResponseEntity<Resource> streamLocalDevContent(
-        @AuthenticationPrincipal AuthenticatedPrincipal principal,
-        @PathVariable String bookId,
-        @RequestParam("exp") long expEpoch,
-        @RequestParam("sig") String sig
-    ) {
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable String bookId,
+            @RequestParam("exp") long expEpoch,
+            @RequestParam("sig") String sig) {
         if (objectStorage.isExternalStorageConfigured()) {
-            throw AppException.forbidden("DEV_STREAM_DISABLED", "Use object storage signed URLs when S3 is configured.");
+            throw AppException.forbidden("DEV_STREAM_DISABLED",
+                    "Use object storage signed URLs when S3 is configured.");
         }
         if (Instant.now().getEpochSecond() > expEpoch) {
             throw AppException.unauthorized("TOKEN_EXPIRED", "Content access link has expired.");
@@ -188,7 +187,8 @@ public class LibraryAndContentController {
             throw AppException.forbidden("DEVICE_NOT_ACTIVE", "Active bound device required.");
         }
         BookContentVersionDoc version = versionRepo.findByBookIdAndActiveTrue(bookId)
-            .orElseThrow(() -> AppException.notFound("CONTENT_UNAVAILABLE", "Digital edition content unavailable."));
+                .orElseThrow(
+                        () -> AppException.notFound("CONTENT_UNAVAILABLE", "Digital edition content unavailable."));
         if (!"CLEAN".equals(version.getMalwareScanStatus())) {
             throw AppException.forbidden("CONTENT_QUARANTINED", "Book file failed security verification.");
         }
@@ -206,11 +206,11 @@ public class LibraryAndContentController {
             }
             byte[] bytes = Files.readAllBytes(targetFile);
             MediaType type = "PDF".equalsIgnoreCase(version.getFormat())
-                ? MediaType.APPLICATION_PDF
-                : MediaType.parseMediaType("application/epub+zip");
+                    ? MediaType.APPLICATION_PDF
+                    : MediaType.parseMediaType("application/epub+zip");
             return ResponseEntity.ok()
-                .contentType(type)
-                .body(new ByteArrayResource(bytes));
+                    .contentType(type)
+                    .body(new ByteArrayResource(bytes));
         } catch (AppException ex) {
             throw ex;
         } catch (Exception ex) {
