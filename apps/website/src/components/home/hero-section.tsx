@@ -138,12 +138,12 @@ export function HeroSection({
               }
             />
 
-            <DoctorProfileCard className="w-full max-w-[340px] mt-4 sm:mt-0 sm:absolute sm:-bottom-2 sm:right-2 xl:right-0 z-30" />
+            <DoctorProfileCard className="w-full max-w-[365px] mt-4 sm:mt-0 sm:absolute sm:-bottom-2 sm:right-2 xl:right-0 z-30" />
           </motion.div>
         </div>
 
         {/* Four Compact Feature Highlights */}
-        <div className="relative z-20 mt-8 lg:mt-6 max-w-[740px]">
+        <div className="relative z-20 mt-8 lg:mt-6 max-w-[820px]">
           <FeatureHighlights />
         </div>
       </div>

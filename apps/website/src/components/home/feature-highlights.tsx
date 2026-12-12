@@ -44,10 +44,10 @@ export function FeatureHighlights() {
               <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs sm:text-[13.5px] font-bold text-white leading-tight truncate">
+              <p className="text-xs sm:text-[13px] font-bold text-white leading-tight">
                 {item.title}
               </p>
-              <p className="text-[10.5px] sm:text-[11px] font-medium text-[#B8CAEE] leading-snug line-clamp-1">
+              <p className="text-[10.5px] sm:text-[11px] font-medium text-[#B8CAEE] leading-snug">
                 {item.subtitle}
               </p>
             </div>

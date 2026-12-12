@@ -34,7 +34,7 @@ export function DoctorProfileCard({
         </p>
         <div className="pt-1.5 flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-white/95">
           <Star className="h-3.5 w-3.5 shrink-0 fill-[#F6C84C] text-[#F6C84C]" />
-          <span className="truncate">{BRAND.doctor.teachingExperience}</span>
+          <span>{BRAND.doctor.teachingExperience}</span>
         </div>
       </div>
 
