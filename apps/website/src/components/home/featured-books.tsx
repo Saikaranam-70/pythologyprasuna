@@ -162,7 +162,7 @@ export function FeaturedBookCard({
   const href = isSample ? "/books" : `/books/${encodeURIComponent(book.slug)}`;
 
   return (
-    <article className="group flex flex-col sm:flex-row items-stretch justify-between gap-4 sm:gap-5 rounded-2xl border border-[#D8E1F4] dark:border-[#24375C] bg-gradient-to-br from-white via-[#FAFBFD] to-[#EEF3FE] dark:from-[#13213D] dark:to-[#172848] p-4 sm:p-5 shadow-[0_12px_32px_-8px_rgba(16,38,94,0.12)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B6C7EB] hover:shadow-[0_18px_38px_-10px_rgba(16,38,94,0.18)]">
+    <article className="group flex flex-col sm:flex-row items-stretch justify-between gap-4 sm:gap-5 rounded-2xl border border-[#D8E1F4] dark:border-[#2B416D] bg-gradient-to-br from-white via-[#FAFBFD] to-[#EEF3FE] dark:from-[#111F3B] dark:via-[#152546] dark:to-[#182B52] p-4 sm:p-5 shadow-[0_12px_32px_-8px_rgba(16,38,94,0.12)] dark:shadow-[0_14px_34px_-8px_rgba(2,8,24,0.6)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B6C7EB] dark:hover:border-[#F5C542]/55 hover:shadow-[0_18px_38px_-10px_rgba(16,38,94,0.18)]">
       {/* Left: Cover + Badges + Title */}
       <div className="flex items-center gap-4 min-w-0 flex-1">
         <Link href={href} className="shrink-0">
@@ -269,7 +269,7 @@ export function BookCarousel({
           type="button"
           onClick={goPrev}
           aria-label="Previous featured books"
-          className="hidden sm:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D4DFF2] bg-white text-[#1E3A8A] shadow-md transition-all hover:scale-105 hover:border-[#2563EB] hover:text-[#2563EB] cursor-pointer"
+          className="hidden sm:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D4DFF2] dark:border-[#2E4675] bg-white dark:bg-[#17284B] text-[#1E3A8A] dark:text-[#E2ECFF] shadow-md transition-all hover:scale-105 hover:border-[#2563EB] dark:hover:border-[#F5C542] hover:text-[#2563EB] dark:hover:text-[#F5C542] cursor-pointer"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -291,7 +291,7 @@ export function BookCarousel({
           type="button"
           onClick={goNext}
           aria-label="Next featured books"
-          className="hidden sm:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D4DFF2] bg-white text-[#1E3A8A] shadow-md transition-all hover:scale-105 hover:border-[#2563EB] hover:text-[#2563EB] cursor-pointer"
+          className="hidden sm:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D4DFF2] dark:border-[#2E4675] bg-white dark:bg-[#17284B] text-[#1E3A8A] dark:text-[#E2ECFF] shadow-md transition-all hover:scale-105 hover:border-[#2563EB] dark:hover:border-[#F5C542] hover:text-[#2563EB] dark:hover:text-[#F5C542] cursor-pointer"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -303,7 +303,7 @@ export function BookCarousel({
           type="button"
           onClick={goPrev}
           aria-label="Previous featured book"
-          className="sm:hidden inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#D4DFF2] bg-white text-[#1E3A8A] shadow-xs cursor-pointer"
+          className="sm:hidden inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#D4DFF2] dark:border-[#2E4675] bg-white dark:bg-[#17284B] text-[#1E3A8A] dark:text-[#E2ECFF] shadow-xs cursor-pointer"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -323,7 +323,7 @@ export function BookCarousel({
                   "h-2 rounded-full transition-all duration-200 cursor-pointer",
                   active
                     ? "w-6 bg-[#1E3A8A] dark:bg-[#F5C542]"
-                    : "w-2 bg-[#B6C5E3] hover:bg-[#7D97CB]"
+                    : "w-2 bg-[#B6C5E3] dark:bg-[#334B78] hover:bg-[#7D97CB] dark:hover:bg-[#5B7AB2]"
                 )}
               />
             );
@@ -334,7 +334,7 @@ export function BookCarousel({
           type="button"
           onClick={goNext}
           aria-label="Next featured book"
-          className="sm:hidden inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#D4DFF2] bg-white text-[#1E3A8A] shadow-xs cursor-pointer"
+          className="sm:hidden inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#D4DFF2] dark:border-[#2E4675] bg-white dark:bg-[#17284B] text-[#1E3A8A] dark:text-[#E2ECFF] shadow-xs cursor-pointer"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -369,7 +369,7 @@ export function FeaturedBooks({ books }: { books: Book[] }) {
 
           <Link
             href="/books"
-            className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full border border-[#E7B6BE] bg-white dark:bg-[#162749] dark:border-rose-400/35 px-5 py-2 text-xs sm:text-sm font-semibold text-[#BA182B] dark:text-rose-300 shadow-xs transition-all hover:border-[#BA182B] hover:bg-rose-50 dark:hover:bg-rose-500/15"
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full border border-[#E7B6BE] bg-white dark:bg-[#17284B] dark:border-rose-400/50 px-5 py-2 text-xs sm:text-sm font-semibold text-[#BA182B] dark:text-rose-200 shadow-xs transition-all hover:border-[#BA182B] hover:bg-rose-50 dark:hover:bg-rose-500/20"
           >
             <span>View All Books</span>
             <ArrowRight className="h-3.5 w-3.5" />

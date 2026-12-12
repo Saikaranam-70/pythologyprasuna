@@ -10,7 +10,8 @@ import {
   X,
   Home,
   ChevronDown,
-  User,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AnnouncementBar } from "./announcement-bar";
@@ -241,7 +242,7 @@ export function Navbar() {
           </Link>
         </nav>
 
-        {/* Right Actions: Search, Glowing Pink Get JSS App, User Profile */}
+        {/* Right Actions: Search, Glowing Pink Get JSS App, Dark/Light Theme Toggle */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -266,13 +267,19 @@ export function Navbar() {
             <span>Get {BRAND.mobileAppName} App</span>
           </Link>
 
-          <Link
-            href="/account"
-            aria-label="Reader account and device info"
-            className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-300/25 bg-[#091742]/80 text-[#DAE6FF] transition-colors hover:border-cyan-400/60 hover:text-white"
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+            title={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-300/25 bg-[#091742]/80 text-[#F5C542] transition-colors hover:border-cyan-400/60 hover:text-[#FFE388] cursor-pointer"
           >
-            <User className="h-4 w-4" />
-          </Link>
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
 
           <button
             type="button"
