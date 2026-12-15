@@ -1,5 +1,9 @@
 package com.kqm.jss.ui.navigation
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -15,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.kqm.jss.NotificationDeepLink
 import com.kqm.jss.data.local.AppThemeMode
 import com.kqm.jss.ui.screens.auth.*
 import com.kqm.jss.ui.screens.catalog.*
@@ -22,12 +27,15 @@ import com.kqm.jss.ui.screens.library.*
 import com.kqm.jss.ui.screens.reader.BookReaderScreen
 import com.kqm.jss.ui.viewmodel.AuthViewModel
 import com.kqm.jss.ui.viewmodel.CatalogViewModel
+import com.kqm.jss.ui.viewmodel.NotificationsViewModel
 import com.kqm.jss.ui.viewmodel.ReaderViewModel
 
 @Composable
 fun JssNavHost(
     isOnboarded: Boolean,
     themeMode: AppThemeMode,
+    pendingDeepLink: NotificationDeepLink? = null,
+    onConsumeDeepLink: () -> Unit = {},
     onToggleTheme: (AppThemeMode) -> Unit,
     onRouteChanged: (String) -> Unit
 ) {
@@ -35,13 +43,22 @@ fun JssNavHost(
     val authVm: AuthViewModel = hiltViewModel()
     val catalogVm: CatalogViewModel = hiltViewModel()
     val readerVm: ReaderViewModel = hiltViewModel()
+    val notificationsVm: NotificationsViewModel = hiltViewModel()
 
     val authState by authVm.uiState.collectAsState()
     val catalogState by catalogVm.state.collectAsState()
+    val notificationsState by notificationsVm.state.collectAsState()
     val libraryBooks by readerVm.libraryBooks.collectAsState()
     val allBookmarks by readerVm.allBookmarks.collectAsState()
     val readerSettings by readerVm.readerSettings.collectAsState()
     val readerState by readerVm.readerState.collectAsState()
+
+    val permissionPromptLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        notificationsVm.refreshPermissionState()
+    }
+    var askedNotificationPermissionThisSession by remember { mutableStateOf(false) }
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: "splash"
@@ -68,6 +85,16 @@ fun JssNavHost(
                 catalogVm.refreshCatalog()
             }
             readerVm.syncLibrary()
+            notificationsVm.refreshNotifications(force = false, emitSystemPopup = true)
+            if (
+                !askedNotificationPermissionThisSession &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !notificationsState.hasSystemPermission &&
+                !authState.needsProfileCompletion
+            ) {
+                askedNotificationPermissionThisSession = true
+                permissionPromptLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
             if (currentRoute == "otp" || currentRoute == "login" || currentRoute == "device_verification") {
                 val dest = if (authState.needsProfileCompletion) "complete_profile" else "home"
                 navController.navigate(dest) {
@@ -79,6 +106,21 @@ fun JssNavHost(
                 }
             }
         }
+    }
+
+    LaunchedEffect(pendingDeepLink, authState.isAuthenticated) {
+        val link = pendingDeepLink ?: return@LaunchedEffect
+        if (!authState.isAuthenticated) return@LaunchedEffect
+        link.notificationId?.let { notificationsVm.markRead(it) }
+        if (link.route == "book_details" && !link.bookSlug.isNullOrBlank()) {
+            catalogVm.selectBookBySlug(link.bookSlug)
+            navController.navigate("book_details")
+        } else if (link.route in setOf("home", "explore", "library", "wishlist", "profile", "notifications", "devices")) {
+            navController.navigate(link.route)
+        } else {
+            navController.navigate("notifications")
+        }
+        onConsumeDeepLink()
     }
 
     val bottomTabs = listOf(
@@ -189,6 +231,7 @@ fun JssNavHost(
                     onOpenCategories = { navController.navigate("categories") },
                     onToggleWishlist = catalogVm::toggleWishlist,
                     onOpenNotifications = { navController.navigate("notifications") },
+                    unreadNotificationCount = notificationsState.unreadCount,
                     onSelectCategory = { slug ->
                         catalogVm.search("", slug)
                         navController.navigate("search")
@@ -235,6 +278,7 @@ fun JssNavHost(
                     onCompleteTestPayment = { orderId, method, outcome ->
                         catalogVm.completeTestGateway(orderId, method, outcome) {
                             readerVm.syncLibrary()
+                            notificationsVm.refreshNotifications(force = true, emitSystemPopup = true)
                         }
                     },
                     onDismissGateway = catalogVm::resetGatewaySession,
@@ -304,17 +348,38 @@ fun JssNavHost(
                 )
             }
             composable("notifications") {
-                NotificationsScreen(onBack = { navController.popBackStack() })
+                NotificationsScreen(
+                    state = notificationsState,
+                    onRefresh = { notificationsVm.refreshNotifications(force = true, emitSystemPopup = false) },
+                    onSelectFilter = notificationsVm::selectFilter,
+                    onMarkRead = notificationsVm::markRead,
+                    onMarkAllRead = notificationsVm::markAllRead,
+                    onOpenTarget = { item ->
+                        if (item.actionRoute == "book_details" && !item.bookSlug.isNullOrBlank()) {
+                            catalogVm.selectBookBySlug(item.bookSlug)
+                            navController.navigate("book_details")
+                        } else if (item.actionRoute in setOf("explore", "library", "devices")) {
+                            navController.navigate(item.actionRoute!!)
+                        }
+                    },
+                    onUpdatePreferences = notificationsVm::updatePreferences,
+                    onPermissionResult = notificationsVm::refreshPermissionState,
+                    onSendTestNotification = notificationsVm::sendTestNotification,
+                    onDismissBanner = notificationsVm::clearBanner,
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable("profile") {
                 ProfileScreen(
                     authState = authState,
                     booksCount = libraryBooks.size,
                     bookmarksCount = allBookmarks.size,
+                    unreadNotificationCount = notificationsState.unreadCount,
                     themeMode = themeMode,
                     onToggleTheme = onToggleTheme,
                     onNavigate = { route -> navController.navigate(route) },
                     onLogout = {
+                        notificationsVm.resetOnLogout()
                         authVm.logout()
                         navController.navigate("login") { popUpTo(0) { inclusive = true } }
                     }

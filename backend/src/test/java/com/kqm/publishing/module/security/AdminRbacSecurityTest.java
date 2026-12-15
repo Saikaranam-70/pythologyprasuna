@@ -11,6 +11,7 @@ import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
 import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
 import com.kqm.publishing.module.devices.service.DeviceService;
+import com.kqm.publishing.module.notifications.service.NotificationService;
 import com.kqm.publishing.module.orders.service.OrderPaymentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,7 @@ class AdminRbacSecurityTest {
     @MockitoBean private AuditLogMongoRepository auditRepo;
     @MockitoBean private RoleMongoRepository roleRepo;
     @MockitoBean private DeviceService deviceService;
+    @MockitoBean private NotificationService notificationService;
     @MockitoBean private OrderPaymentService orderPaymentService;
     @MockitoBean private ObjectStoragePort objectStorage;
     @MockitoBean private AuditService auditService;

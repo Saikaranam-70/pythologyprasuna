@@ -101,6 +101,9 @@ dependencies {
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Background Notifications Sync & Study Reminders
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+
     // Play Integrity API hook
     implementation("com.google.android.play:integrity:1.4.0")
 

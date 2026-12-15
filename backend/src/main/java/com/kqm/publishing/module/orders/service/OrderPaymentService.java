@@ -238,6 +238,14 @@ public class OrderPaymentService {
         entitlementService.grantForPaidOrder(order);
         auditService.record("USER", userId, "", "IN_APP_TEST_PURCHASE", "ORDER", order.getId(),
             "Unlocked book " + bookId + " via JSS test purchase");
+        String unlockedTitle = quote.items().isEmpty() ? "Digital Edition" : quote.items().get(0).titleSnapshot();
+        notificationService.recordInAppNotification(
+            userId,
+            "PURCHASE_CONFIRMED",
+            "Book Unlocked: " + unlockedTitle,
+            "Order " + order.getOrderNumber() + " completed. Open My Library to begin reading.",
+            Map.of("actionRoute", "library", "orderNumber", order.getOrderNumber())
+        );
 
         return Map.of("orderNumber", order.getOrderNumber(), "bookId", bookId, "unlocked", true);
     }
@@ -435,6 +443,16 @@ public class OrderPaymentService {
             "Order Confirmed: " + order.getOrderNumber(),
             "Thank you for purchasing from Knowledge of Quantum Medicine. Your digital editions are now unlocked in the JSS mobile app."
         ));
+        String firstTitle = (order.getItems() != null && !order.getItems().isEmpty())
+            ? order.getItems().get(0).titleSnapshot()
+            : "Digital Editions";
+        notificationService.recordInAppNotification(
+            order.getUserId(),
+            "PURCHASE_CONFIRMED",
+            "Order Confirmed: " + firstTitle,
+            "Order " + order.getOrderNumber() + " is confirmed and unlocked in My Library.",
+            Map.of("actionRoute", "library", "orderNumber", order.getOrderNumber())
+        );
     }
 
     private void processRefundEffects(OrderDoc order, PaymentDoc payment, String reason) {

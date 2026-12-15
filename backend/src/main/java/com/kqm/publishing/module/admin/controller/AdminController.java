@@ -10,6 +10,7 @@ import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
 import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
 import com.kqm.publishing.module.devices.service.DeviceService;
+import com.kqm.publishing.module.notifications.service.NotificationService;
 import com.kqm.publishing.module.orders.service.OrderPaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -45,6 +46,7 @@ public class AdminController {
     private final AuditLogMongoRepository auditRepo;
     private final RoleMongoRepository roleRepo;
     private final DeviceService deviceService;
+    private final NotificationService notificationService;
     private final OrderPaymentService orderPaymentService;
     private final ObjectStoragePort objectStorage;
     private final CloudinaryImageService cloudinaryImageService;
@@ -67,6 +69,7 @@ public class AdminController {
         AuditLogMongoRepository auditRepo,
         RoleMongoRepository roleRepo,
         DeviceService deviceService,
+        NotificationService notificationService,
         OrderPaymentService orderPaymentService,
         ObjectStoragePort objectStorage,
         CloudinaryImageService cloudinaryImageService,
@@ -88,6 +91,7 @@ public class AdminController {
         this.auditRepo = auditRepo;
         this.roleRepo = roleRepo;
         this.deviceService = deviceService;
+        this.notificationService = notificationService;
         this.orderPaymentService = orderPaymentService;
         this.objectStorage = objectStorage;
         this.cloudinaryImageService = cloudinaryImageService;
@@ -149,6 +153,14 @@ public class AdminController {
         doc.setCreatedAt(Instant.now());
         doc.setUpdatedAt(Instant.now());
         BookDoc saved = bookRepo.save(doc);
+        if ("PUBLISHED".equalsIgnoreCase(saved.getStatus())) {
+            notificationService.recordBroadcastNotification(
+                "NEW_BOOK_RELEASE",
+                "New Edition Published: " + saved.getTitle(),
+                "Explore this new medical publication in the JSS app.",
+                Map.of("actionRoute", "book_details", "bookSlug", saved.getSlug() != null ? saved.getSlug() : "")
+            );
+        }
         auditService.record("ADMIN", principal.userId(), http.getRemoteAddr(), "BOOK_CREATED", "BOOK", saved.getId(), saved.getTitle());
         return ApiResponse.ok(saved);
     }
@@ -188,6 +200,14 @@ public class AdminController {
         }
         book.setUpdatedAt(Instant.now());
         BookDoc saved = bookRepo.save(book);
+        if ("PUBLISHED".equalsIgnoreCase(status)) {
+            notificationService.recordBroadcastNotification(
+                "NEW_BOOK_RELEASE",
+                "Now Available: " + saved.getTitle(),
+                "A newly published edition by Dr. Siva Kumar is ready to explore in JSS.",
+                Map.of("actionRoute", "book_details", "bookSlug", saved.getSlug() != null ? saved.getSlug() : "")
+            );
+        }
         auditService.record("ADMIN", principal.userId(), http.getRemoteAddr(), "BOOK_STATUS_" + status, "BOOK", bookId, book.getTitle());
         return ApiResponse.ok(saved);
     }
@@ -558,5 +578,31 @@ public class AdminController {
     @GetMapping("/audit-logs")
     public ApiResponse<List<AuditLogDoc>> recentAuditLogs() {
         return ApiResponse.ok(auditRepo.findTop100ByOrderByCreatedAtDesc());
+    }
+
+    @PostMapping("/notifications/broadcast")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMINISTRATOR','CONTENT_MANAGER')")
+    public ApiResponse<NotificationDoc> broadcastNotification(
+        @AuthenticationPrincipal AuthenticatedPrincipal principal,
+        @RequestBody Map<String, String> body,
+        HttpServletRequest http
+    ) {
+        String title = body != null ? body.getOrDefault("title", "").trim() : "";
+        String message = body != null ? body.getOrDefault("body", "").trim() : "";
+        if (title.isBlank() || message.isBlank()) {
+            throw AppException.badRequest("INVALID_NOTIFICATION", "Both title and body are required.");
+        }
+        String actionRoute = body.getOrDefault("actionRoute", "explore");
+        String bookSlug = body.getOrDefault("bookSlug", "");
+        NotificationDoc doc = notificationService.recordBroadcastNotification(
+            "ANNOUNCEMENT",
+            title,
+            message,
+            bookSlug.isBlank()
+                ? Map.of("actionRoute", actionRoute)
+                : Map.of("actionRoute", "book_details", "bookSlug", bookSlug)
+        );
+        auditService.record("ADMIN", principal.userId(), http.getRemoteAddr(), "NOTIFICATION_BROADCAST", "NOTIFICATION", doc.getId(), title);
+        return ApiResponse.ok(doc);
     }
 }

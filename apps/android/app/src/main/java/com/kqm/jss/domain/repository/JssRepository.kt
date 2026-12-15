@@ -352,6 +352,24 @@ class JssRepository @Inject constructor(
         }
     }
 
+    suspend fun fetchNotifications(): Result<NotificationFeedDto> = runCatching {
+        val res = api.getNotifications()
+        if (!res.success || res.data == null) error(res.error?.message ?: "Failed to load notifications")
+        res.data
+    }.recoverCatching { ex ->
+        error(friendlyError(ex))
+    }
+
+    suspend fun markNotificationRead(notificationId: String): Result<Unit> = runCatching {
+        api.markNotificationRead(notificationId)
+        Unit
+    }
+
+    suspend fun markAllNotificationsRead(): Result<Unit> = runCatching {
+        api.markAllNotificationsRead()
+        Unit
+    }
+
     suspend fun logout() {
         crypto.clearSessionAndBooks()
         libraryDao.clearAllBooks()

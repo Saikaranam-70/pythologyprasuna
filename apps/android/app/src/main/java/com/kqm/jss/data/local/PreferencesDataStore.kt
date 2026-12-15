@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,13 @@ data class ReaderSettings(
     val marginDp: Int = 20
 )
 
+data class NotificationPreferences(
+    val enabled: Boolean = true,
+    val newReleases: Boolean = true,
+    val ordersAndSecurity: Boolean = true,
+    val dailyStudyReminder: Boolean = false
+)
+
 @Singleton
 class PreferencesDataStore @Inject constructor(
     @ApplicationContext private val context: Context
@@ -39,6 +47,12 @@ class PreferencesDataStore @Inject constructor(
         val READER_FONT_SIZE = intPreferencesKey("reader_font_size")
         val READER_LINE_SPACING = floatPreferencesKey("reader_line_spacing")
         val READER_MARGIN_DP = intPreferencesKey("reader_margin_dp")
+
+        val NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
+        val NOTIF_RELEASES = booleanPreferencesKey("notif_releases")
+        val NOTIF_ORDERS_SECURITY = booleanPreferencesKey("notif_orders_security")
+        val NOTIF_STUDY_REMINDER = booleanPreferencesKey("notif_study_reminder")
+        val SEEN_SYSTEM_NOTIF_IDS = stringSetPreferencesKey("seen_system_notif_ids")
     }
 
     val isOnboarded: Flow<Boolean> = context.jssDataStore.data.map { it[Keys.ONBOARDED] ?: false }
@@ -63,6 +77,19 @@ class PreferencesDataStore @Inject constructor(
             lineSpacing = prefs[Keys.READER_LINE_SPACING] ?: 1.55f,
             marginDp = prefs[Keys.READER_MARGIN_DP] ?: 20
         )
+    }
+
+    val notificationPreferences: Flow<NotificationPreferences> = context.jssDataStore.data.map { prefs ->
+        NotificationPreferences(
+            enabled = prefs[Keys.NOTIF_ENABLED] ?: true,
+            newReleases = prefs[Keys.NOTIF_RELEASES] ?: true,
+            ordersAndSecurity = prefs[Keys.NOTIF_ORDERS_SECURITY] ?: true,
+            dailyStudyReminder = prefs[Keys.NOTIF_STUDY_REMINDER] ?: false
+        )
+    }
+
+    val seenSystemNotificationIds: Flow<Set<String>> = context.jssDataStore.data.map {
+        it[Keys.SEEN_SYSTEM_NOTIF_IDS] ?: emptySet()
     }
 
     suspend fun setOnboarded(done: Boolean) {
@@ -95,11 +122,30 @@ class PreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun updateNotificationPreferences(prefs: NotificationPreferences) {
+        context.jssDataStore.edit {
+            it[Keys.NOTIF_ENABLED] = prefs.enabled
+            it[Keys.NOTIF_RELEASES] = prefs.newReleases
+            it[Keys.NOTIF_ORDERS_SECURITY] = prefs.ordersAndSecurity
+            it[Keys.NOTIF_STUDY_REMINDER] = prefs.dailyStudyReminder
+        }
+    }
+
+    suspend fun markSystemNotificationsDelivered(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        context.jssDataStore.edit { prefs ->
+            val current = prefs[Keys.SEEN_SYSTEM_NOTIF_IDS] ?: emptySet()
+            // Keep bounded set of most recent 150 IDs
+            prefs[Keys.SEEN_SYSTEM_NOTIF_IDS] = (current + ids).toList().takeLast(150).toSet()
+        }
+    }
+
     suspend fun clearUserMeta() {
         context.jssDataStore.edit {
             it.remove(Keys.USER_EMAIL)
             it.remove(Keys.USER_FULL_NAME)
             it.remove(Keys.DEVICE_ID)
+            it.remove(Keys.SEEN_SYSTEM_NOTIF_IDS)
         }
     }
 }

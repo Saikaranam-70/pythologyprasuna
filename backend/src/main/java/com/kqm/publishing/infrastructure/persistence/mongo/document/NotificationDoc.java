@@ -5,14 +5,16 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Document(collection = "notifications")
 public class NotificationDoc {
     @Id
     private String id = UUID.randomUUID().toString();
-    private String recipientType; // USER, ADMIN
+    private String recipientType; // USER, ADMIN, BROADCAST
     @Indexed
     private String recipientId;
     private String channel; // EMAIL, PUSH, IN_APP
@@ -22,6 +24,7 @@ public class NotificationDoc {
     private Map<String, Object> metadata = Map.of();
     private String deliveryStatus = "QUEUED";
     private Instant readAt;
+    private Set<String> readByUserIds = new HashSet<>();
     private Instant createdAt = Instant.now();
 
     public String getId() { return id; }
@@ -44,6 +47,8 @@ public class NotificationDoc {
     public void setDeliveryStatus(String deliveryStatus) { this.deliveryStatus = deliveryStatus; }
     public Instant getReadAt() { return readAt; }
     public void setReadAt(Instant readAt) { this.readAt = readAt; }
+    public Set<String> getReadByUserIds() { return readByUserIds; }
+    public void setReadByUserIds(Set<String> readByUserIds) { this.readByUserIds = readByUserIds; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

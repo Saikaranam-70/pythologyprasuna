@@ -1,5 +1,9 @@
 package com.kqm.jss.ui.screens.library
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,42 +32,51 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,14 +102,21 @@ import com.kqm.jss.R
 import com.kqm.jss.data.local.AppThemeMode
 import com.kqm.jss.data.local.BookmarkEntity
 import com.kqm.jss.data.local.LibraryBookEntity
+import com.kqm.jss.data.local.NotificationPreferences
 import com.kqm.jss.data.local.ReaderSettings
 import com.kqm.jss.data.local.ReaderSurfaceMode
+import com.kqm.jss.data.remote.dto.NotificationItemDto
 import com.kqm.jss.ui.screens.catalog.BookCoverArtwork
 import com.kqm.jss.ui.theme.KqmDeepNavy
 import com.kqm.jss.ui.theme.KqmDeepRed
 import com.kqm.jss.ui.theme.KqmRichGold
 import com.kqm.jss.ui.theme.KqmRoyalBlue
 import com.kqm.jss.ui.viewmodel.AuthUiState
+import com.kqm.jss.ui.viewmodel.NotificationsUiState
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun MyLibraryScreen(
@@ -254,6 +274,7 @@ fun ProfileScreen(
     authState: AuthUiState,
     booksCount: Int = 0,
     bookmarksCount: Int = 0,
+    unreadNotificationCount: Int = 0,
     themeMode: AppThemeMode = AppThemeMode.LIGHT,
     onToggleTheme: (AppThemeMode) -> Unit = {},
     onNavigate: (String) -> Unit,
@@ -416,7 +437,14 @@ fun ProfileScreen(
             items = listOf(
                 ProfileRowItem("bookmarks", "Bookmarks", "Saved pages across books", Icons.Default.Bookmark, Color(0xFFEDF3FF), KqmRoyalBlue),
                 ProfileRowItem("history", "Reading History", "Resume recent reading sessions", Icons.Default.History, Color(0xFFF3EEFF), Color(0xFF4338CA)),
-                ProfileRowItem("notifications", "Notifications", "New releases, orders & alerts", Icons.Default.Notifications, Color(0xFFEAF6FF), Color(0xFF0369A1))
+                ProfileRowItem(
+                    "notifications",
+                    "Notifications",
+                    if (unreadNotificationCount > 0) "$unreadNotificationCount unread alerts & updates" else "New releases, orders & alerts",
+                    Icons.Default.Notifications,
+                    Color(0xFFEAF6FF),
+                    if (unreadNotificationCount > 0) KqmDeepRed else Color(0xFF0369A1)
+                )
             ),
             onNavigate = onNavigate
         )
@@ -670,8 +698,43 @@ fun ReadingHistoryScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationsScreen(onBack: () -> Unit = {}) {
+fun NotificationsScreen(
+    state: NotificationsUiState,
+    onRefresh: () -> Unit,
+    onSelectFilter: (String) -> Unit,
+    onMarkRead: (String) -> Unit,
+    onMarkAllRead: () -> Unit,
+    onOpenTarget: (NotificationItemDto) -> Unit,
+    onUpdatePreferences: (NotificationPreferences) -> Unit,
+    onPermissionResult: () -> Unit,
+    onSendTestNotification: () -> Unit,
+    onDismissBanner: () -> Unit,
+    onBack: () -> Unit = {}
+) {
+    var showSettingsSheet by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        onPermissionResult()
+    }
+
+    LaunchedEffect(Unit) {
+        onPermissionResult()
+        onRefresh()
+    }
+
+    val filteredItems = remember(state.items, state.selectedFilter) {
+        when (state.selectedFilter) {
+            "UNREAD" -> state.items.filter { !it.read }
+            "RELEASE" -> state.items.filter { it.category.equals("RELEASE", ignoreCase = true) || it.category.equals("ANNOUNCEMENT", ignoreCase = true) }
+            "SECURITY" -> state.items.filter { it.category.equals("ORDER", ignoreCase = true) || it.category.equals("DEVICE", ignoreCase = true) }
+            else -> state.items
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -679,23 +742,377 @@ fun NotificationsScreen(onBack: () -> Unit = {}) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ScreenTopHeader("Notifications", onBack)
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth()
+        // Header Row with Unread Badge, Mark All Read, Refresh & Preferences
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Publishing & Security Alerts", fontWeight = FontWeight.Bold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Text("Notifications", style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                if (state.unreadCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = KqmDeepRed,
+                        modifier = Modifier.padding(start = 6.dp)
+                    ) {
+                        Text(
+                            text = "${state.unreadCount}",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.unreadCount > 0) {
+                    IconButton(onClick = onMarkAllRead) {
+                        Icon(Icons.Default.DoneAll, contentDescription = "Mark all read", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh notifications")
+                }
+                IconButton(onClick = { showSettingsSheet = true }) {
+                    Icon(Icons.Default.Settings, contentDescription = "Notification preferences")
+                }
+            }
+        }
+
+        if (state.isLoading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        // System Permission Card (Android 13+ / OS notifications off)
+        if (!state.hasSystemPermission) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFFFF8EB),
+                border = BorderStroke(1.dp, KqmRichGold.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(KqmRichGold.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.NotificationsOff, contentDescription = null, tint = Color(0xFF9A6700))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Enable Android Alerts", fontWeight = FontWeight.Bold, color = Color(0xFF1A253C), fontSize = 14.sp)
+                        Text(
+                            "Allow notifications to receive book unlock receipts, device decisions, and new releases.",
+                            fontSize = 12.sp,
+                            color = Color(0xFF475569),
+                            lineHeight = 16.sp
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                showSettingsSheet = true
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = KqmDeepRed),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("Allow", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        state.infoBanner?.let { banner ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFECF8F2),
+                border = BorderStroke(1.dp, Color(0xFF16A34A).copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(banner, color = Color(0xFF14532D), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismissBanner) {
+                        Text("Dismiss", fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+
+        state.errorMessage?.let { err ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(
-                    "New edition releases, purchase receipts, and device transfer approvals from Knowledge of Quantum Medicine appear here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    err,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        // Category Filters
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                "ALL" to "All",
+                "UNREAD" to "Unread",
+                "RELEASE" to "Releases",
+                "SECURITY" to "Orders & Security"
+            ).forEach { (key, label) ->
+                FilterChip(
+                    selected = state.selectedFilter == key,
+                    onClick = { onSelectFilter(key) },
+                    label = { Text(label, fontSize = 11.sp, maxLines = 1) }
+                )
+            }
+        }
+
+        if (filteredItems.isEmpty() && !state.isLoading) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(34.dp)
+                    )
+                    Text("You're All Caught Up", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        "New edition launches, purchase unlocks, and device approvals from Knowledge of Quantum Medicine will appear here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(onClick = onSendTestNotification, shape = RoundedCornerShape(12.dp)) {
+                        Text("Send Test System Notification")
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                items(filteredItems, key = { it.id }) { item ->
+                    NotificationItemCard(
+                        item = item,
+                        onClick = {
+                            if (!item.read) onMarkRead(item.id)
+                            onOpenTarget(item)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSettingsSheet) {
+        ModalBottomSheet(onDismissRequest = { showSettingsSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Notification Preferences", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+
+                NotificationToggleRow(
+                    title = "Enable Mobile Notifications",
+                    subtitle = "Show status-bar alerts when updates arrive",
+                    checked = state.preferences.enabled,
+                    onCheckedChange = { onUpdatePreferences(state.preferences.copy(enabled = it)) }
+                )
+                NotificationToggleRow(
+                    title = "Orders & Device Security",
+                    subtitle = "Book unlock confirmations and device approvals",
+                    checked = state.preferences.ordersAndSecurity,
+                    enabled = state.preferences.enabled,
+                    onCheckedChange = { onUpdatePreferences(state.preferences.copy(ordersAndSecurity = it)) }
+                )
+                NotificationToggleRow(
+                    title = "New Books & Announcements",
+                    subtitle = "Latest Dr. Siva Kumar editions & study updates",
+                    checked = state.preferences.newReleases,
+                    enabled = state.preferences.enabled,
+                    onCheckedChange = { onUpdatePreferences(state.preferences.copy(newReleases = it)) }
+                )
+                NotificationToggleRow(
+                    title = "Daily Study Reminder",
+                    subtitle = "Daily study prompt to resume My Library",
+                    checked = state.preferences.dailyStudyReminder,
+                    enabled = state.preferences.enabled,
+                    onCheckedChange = { onUpdatePreferences(state.preferences.copy(dailyStudyReminder = it)) }
+                )
+
+                Button(
+                    onClick = { onSendTestNotification() },
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KqmDeepNavy)
+                ) {
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Send Test System Notification", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun NotificationItemCard(
+    item: NotificationItemDto,
+    onClick: () -> Unit
+) {
+    val (icon, tint, bg) = when (item.category.uppercase()) {
+        "ORDER" -> Triple(Icons.Default.ShoppingBag, Color(0xFF15803D), Color(0xFFECF8F2))
+        "DEVICE" -> Triple(Icons.Default.Shield, Color(0xFFB45309), Color(0xFFFFF7ED))
+        "RELEASE" -> Triple(Icons.Default.AutoStories, KqmDeepRed, Color(0xFFFEF2F2))
+        else -> Triple(Icons.Default.Campaign, KqmRoyalBlue, Color(0xFFEDF3FF))
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (!item.read) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        border = BorderStroke(
+            width = if (!item.read) 1.3.dp else 1.dp,
+            color = if (!item.read) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        ),
+        shadowElevation = if (!item.read) 2.dp else 0.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = item.title,
+                        fontWeight = if (!item.read) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!item.read) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(KqmDeepRed)
+                        )
+                    }
+                }
+                Text(
+                    text = item.body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 17.sp
+                )
+                Text(
+                    text = formatNotificationTimestamp(item.createdAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
             }
         }
     }
+}
+
+private fun formatNotificationTimestamp(iso: String?): String {
+    if (iso.isNullOrBlank()) return "Just now"
+    return runCatching {
+        val created = Instant.parse(iso)
+        val diff = Duration.between(created, Instant.now())
+        when {
+            diff.toMinutes() < 1 -> "Just now"
+            diff.toMinutes() < 60 -> "${diff.toMinutes()}m ago"
+            diff.toHours() < 24 -> "${diff.toHours()}h ago"
+            diff.toDays() < 7 -> "${diff.toDays()}d ago"
+            else -> DateTimeFormatter.ofPattern("dd MMM yyyy")
+                .withZone(ZoneId.systemDefault())
+                .format(created)
+        }
+    }.getOrDefault("Recently")
 }
 
 @Composable

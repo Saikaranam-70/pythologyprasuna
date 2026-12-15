@@ -112,4 +112,20 @@ public class DeviceController {
     ) {
         return ApiResponse.ok(replacementRepo.findByUserIdOrderByCreatedAtDesc(principal.userId()));
     }
+
+    @PostMapping("/push-token")
+    public ApiResponse<Map<String, Boolean>> updatePushToken(
+        @AuthenticationPrincipal AuthenticatedPrincipal principal,
+        @RequestBody Map<String, String> body
+    ) {
+        String pushToken = body != null ? body.get("pushToken") : null;
+        if (pushToken != null && !pushToken.isBlank()) {
+            deviceRepo.findByUserIdAndStatus(principal.userId(), "ACTIVE").ifPresent(active -> {
+                active.setPushToken(pushToken.trim());
+                active.setUpdatedAt(java.time.Instant.now());
+                deviceRepo.save(active);
+            });
+        }
+        return ApiResponse.ok(Map.of("updated", pushToken != null && !pushToken.isBlank()));
+    }
 }

@@ -87,4 +87,16 @@ interface JssApiService {
 
     @POST("reviews")
     suspend fun submitReview(@Body body: SubmitReviewRequestDto): ApiEnvelope<ReviewDto>
+
+    @GET("notifications")
+    suspend fun getNotifications(): ApiEnvelope<NotificationFeedDto>
+
+    @POST("notifications/{notificationId}/read")
+    suspend fun markNotificationRead(@Path("notificationId") notificationId: String): ApiEnvelope<Map<String, Boolean>>
+
+    @POST("notifications/read-all")
+    suspend fun markAllNotificationsRead(): ApiEnvelope<Map<String, Boolean>>
+
+    @POST("devices/push-token")
+    suspend fun updatePushToken(@Body body: Map<String, String>): ApiEnvelope<Map<String, Boolean>>
 }

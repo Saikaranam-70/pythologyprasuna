@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -115,6 +116,13 @@ public class DeviceService {
         String refresh = refreshStore.issueRefreshToken(userId, userEmail, "CUSTOMER", created.getId(), familyId);
         auditService.record("USER", userId, clientIp, "DEVICE_ACTIVATED", "DEVICE", created.getId(),
             "Activated " + deviceModel + " (" + platform + ")");
+        notificationService.recordInAppNotification(
+            userId,
+            "DEVICE_ACTIVATED",
+            "Device Verified & Linked",
+            "Your " + deviceModel + " is now the active reading device for your JSS account.",
+            Map.of("actionRoute", "devices")
+        );
         return new RegisterDeviceResult(true, false, created.getId(), access, refresh, null, null);
     }
 
@@ -150,6 +158,13 @@ public class DeviceService {
         replacementRepo.save(req);
 
         auditService.record("USER", userId, clientIp, "DEVICE_REPLACEMENT_REQUESTED", "DEVICE_REQUEST", req.getId(), reason);
+        notificationService.recordInAppNotification(
+            userId,
+            "DEVICE_REPLACEMENT_SUBMITTED",
+            "Device Transfer Request Submitted",
+            "Transfer request for " + deviceModel + " has been sent to the Knowledge of Quantum Medicine Admin team.",
+            Map.of("actionRoute", "devices")
+        );
         return req;
     }
 
@@ -229,6 +244,13 @@ public class DeviceService {
     }
 
     private void notifyUserDeviceDecision(String userId, String subject, String message) {
+        notificationService.recordInAppNotification(
+            userId,
+            "DEVICE_REPLACEMENT",
+            subject,
+            message,
+            Map.of("actionRoute", "devices")
+        );
         UserDoc user = userRepo.findById(userId).orElse(null);
         if (user != null) {
             notificationService.sendEmail(userId, user.getEmail(), "DEVICE_REPLACEMENT", subject, message);

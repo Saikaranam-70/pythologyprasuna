@@ -209,3 +209,20 @@ data class SubmitReviewRequestDto(
     val title: String,
     val body: String
 )
+
+data class NotificationItemDto(
+    val id: String,
+    val templateCode: String? = null,
+    val category: String = "ANNOUNCEMENT",
+    val title: String = "",
+    val body: String = "",
+    val read: Boolean = false,
+    val actionRoute: String? = null,
+    val bookSlug: String? = null,
+    val createdAt: String? = null
+)
+
+data class NotificationFeedDto(
+    val unreadCount: Long = 0L,
+    val items: List<NotificationItemDto> = emptyList()
+)
