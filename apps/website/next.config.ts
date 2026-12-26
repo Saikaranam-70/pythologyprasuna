@@ -33,22 +33,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  async rewrites() {
-    const raw = (
-      process.env.BACKEND_INTERNAL_URL ||
-      process.env.NEXT_PUBLIC_API_URL ||
-      (process.env.NODE_ENV === "production"
-        ? "https://kqm-publishing-backend.onrender.com/api/v1"
-        : "http://localhost:8080/api/v1")
-    ).replace(/\/+$/, "");
-    const backendApiBase = raw.endsWith("/api/v1") ? raw : `${raw}/api/v1`;
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: `${backendApiBase}/:path*`,
-      },
-    ];
-  },
 };
 
 export default nextConfig;
