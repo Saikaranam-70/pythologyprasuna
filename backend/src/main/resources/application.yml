@@ -21,7 +21,7 @@ spring:
       timeout: 1500ms
   mail:
     host: ${MAIL_HOST:smtp-relay.brevo.com}
-    port: ${MAIL_PORT:587}
+    port: ${MAIL_PORT:2525}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     properties:
@@ -92,6 +92,7 @@ app:
   notifications:
     mail-enabled: ${MAIL_ENABLED:false}
     from-address: ${MAIL_FROM:Pathology Prasuna <pathologyprasuna@gmail.com>}
+    brevo-api-key: ${BREVO_API_KEY:}
     fcm-enabled: ${FCM_ENABLED:false}
     apns-enabled: ${APNS_ENABLED:false}
   cloudinary:

@@ -106,6 +106,10 @@ class JssRepository @Inject constructor(
         if (ex is HttpException) {
             val raw = runCatching { ex.response()?.errorBody()?.string() }.getOrNull()
             if (!raw.isNullOrBlank()) {
+                val jsonMsg = runCatching {
+                    org.json.JSONObject(raw).optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+                }.getOrNull()
+                if (!jsonMsg.isNullOrBlank()) return jsonMsg
                 val parsed = runCatching {
                     val type = object : TypeToken<ApiEnvelope<Any>>() {}.type
                     Gson().fromJson<ApiEnvelope<Any>>(raw, type)?.error?.message

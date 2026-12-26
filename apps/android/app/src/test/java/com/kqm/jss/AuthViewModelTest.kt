@@ -75,14 +75,19 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun `demo mobile number 7095835048 triggers otp request without validation error`() = runTest {
-        coEvery { repo.requestOtp("7095835048") } returns Result.success(Unit)
+    fun `production email login rejects non-email input and sends otp for valid email`() = runTest {
+        coEvery { repo.requestOtp("reader@pathologyprasuna.com") } returns Result.success(Unit)
 
         val vm = AuthViewModel(repo, prefs, crypto, checker)
         vm.onEmailChange("7095835048")
         vm.requestOtp()
         advanceUntilIdle()
+        assertFalse(vm.uiState.value.otpSent)
+        assertNotNull(vm.uiState.value.errorMessage)
 
+        vm.onEmailChange("reader@pathologyprasuna.com")
+        vm.requestOtp()
+        advanceUntilIdle()
         assertTrue(vm.uiState.value.otpSent)
         assertNull(vm.uiState.value.errorMessage)
     }
