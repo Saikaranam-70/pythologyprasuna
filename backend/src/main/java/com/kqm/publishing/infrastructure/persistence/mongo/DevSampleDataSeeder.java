@@ -334,7 +334,30 @@ public class DevSampleDataSeeder implements CommandLineRunner {
             )
         );
 
-        return List.of(b1, b2, b3, b4, b5, b6);
+        BookDoc b7 = upsertPdfBook(
+            "quantum-medicine-test-edition-1rs",
+            "Quantum Medicine Reader Test Edition",
+            "Rs. 1 Live Payment & JSS Sync Verification",
+            authorId,
+            List.of(cats.get("medical-education"), cats.get("pathology")),
+            "978-93-00001-07-6",
+            2,
+            100L,
+            null,
+            true, false, true,
+            "Dedicated Rs. 1 testing edition for verifying live Razorpay checkout on the website and instant book unlocking inside the JSS mobile app.",
+            "books/quantum-medicine-test-edition-1rs.pdf",
+            new Color(16, 48, 86),
+            new Color(201, 154, 59),
+            List.of(
+                new PageSeed("Section 1: Live Razorpay & JSS Sync Check",
+                    "This verification edition confirms end-to-end website Razorpay order creation, HMAC signature validation, entitlement provisioning, and JSS Android library delivery."),
+                new PageSeed("Section 2: Reader Verification Complete",
+                    "Sign in to the JSS mobile app with the exact buyer email used at checkout to confirm PDF watermarking, reading themes, and progress synchronization.")
+            )
+        );
+
+        return List.of(b1, b2, b3, b4, b5, b6, b7);
     }
 
     private record PageSeed(String heading, String body) {}

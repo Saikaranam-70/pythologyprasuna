@@ -4,6 +4,14 @@ export const BRAND = {
   domain: process.env.NEXT_PUBLIC_SITE_DOMAIN || "pathologyprasunna.com",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://pathologyprasunna.com",
   mobileAppName: "JSS",
+  androidApp: {
+    downloadUrl:
+      process.env.NEXT_PUBLIC_ANDROID_PLAY_URL ||
+      "/downloads/JSS-QuantumMedicine-Client.apk",
+    fileName: "JSS-QuantumMedicine-Client.apk",
+    isPlayStoreLive: Boolean(process.env.NEXT_PUBLIC_ANDROID_PLAY_URL),
+    sizeLabel: "2.8 MB",
+  },
   tagline: "Explore Knowledge. Expand Understanding.",
   description:
     "Official educational digital publishing platform of Dr. Siva Kumar (MBBS, MD (Pathology), Professor of Pathology, 14 Years of Teaching Experience). Discover medical and educational books and read securely in the JSS mobile application.",

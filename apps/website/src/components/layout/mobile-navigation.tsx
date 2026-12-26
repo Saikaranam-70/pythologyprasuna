@@ -199,13 +199,19 @@ export function MobileNavigation({
             </Link>
 
             <div className="pt-3 mt-2 border-t border-white/10 space-y-2.5">
-              <Link
-                href="/#jss-app"
+              <a
+                href={BRAND.androidApp.downloadUrl}
+                download={BRAND.androidApp.isPlayStoreLive ? undefined : BRAND.androidApp.fileName}
+                target={BRAND.androidApp.isPlayStoreLive ? "_blank" : undefined}
+                rel={BRAND.androidApp.isPlayStoreLive ? "noopener noreferrer" : undefined}
                 onClick={onClose}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF2A5E] via-[#E11D5A] to-[#C8114A] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_0_18px_rgba(244,36,87,0.5)]"
               >
-                <Smartphone className="h-3.5 w-3.5" /> Get {BRAND.mobileAppName} App
-              </Link>
+                <Smartphone className="h-3.5 w-3.5" />{" "}
+                {BRAND.androidApp.isPlayStoreLive
+                  ? `Get ${BRAND.mobileAppName} App`
+                  : `Download ${BRAND.mobileAppName} Android APK`}
+              </a>
 
               <div className="grid grid-cols-2 gap-2">
                 <Link

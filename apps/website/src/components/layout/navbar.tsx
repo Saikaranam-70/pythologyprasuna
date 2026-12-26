@@ -276,13 +276,20 @@ export function Navbar() {
             )}
           </button>
 
-          <Link
-            href="/#jss-app"
+          <a
+            href={BRAND.androidApp.downloadUrl}
+            download={BRAND.androidApp.isPlayStoreLive ? undefined : BRAND.androidApp.fileName}
+            target={BRAND.androidApp.isPlayStoreLive ? "_blank" : undefined}
+            rel={BRAND.androidApp.isPlayStoreLive ? "noopener noreferrer" : undefined}
             className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-full border border-pink-300/35 bg-gradient-to-r from-[#FF2A5E] via-[#E11D5A] to-[#C8114A] px-4 text-xs font-semibold text-white shadow-[0_0_20px_rgba(244,36,87,0.58)] transition-all duration-200 hover:shadow-[0_0_26px_rgba(244,36,87,0.82)] hover:brightness-110 whitespace-nowrap"
           >
             <Smartphone className="h-3.5 w-3.5" />
-            <span>Get {BRAND.mobileAppName} App</span>
-          </Link>
+            <span>
+              {BRAND.androidApp.isPlayStoreLive
+                ? `Get ${BRAND.mobileAppName} App`
+                : `Download ${BRAND.mobileAppName} APK`}
+            </span>
+          </a>
 
           <button
             type="button"

@@ -9,6 +9,7 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Download,
   Loader2,
   Lock,
   Mail,
@@ -357,6 +358,19 @@ export function WebsiteCheckoutClient() {
           )}
 
           <div className="flex flex-wrap gap-3 pt-2">
+            <a
+              href={BRAND.androidApp.downloadUrl}
+              download={BRAND.androidApp.isPlayStoreLive ? undefined : BRAND.androidApp.fileName}
+              target={BRAND.androidApp.isPlayStoreLive ? "_blank" : undefined}
+              rel={BRAND.androidApp.isPlayStoreLive ? "noopener noreferrer" : undefined}
+            >
+              <Button variant="gold" size="md">
+                <Download className="h-4 w-4" />
+                {BRAND.androidApp.isPlayStoreLive
+                  ? `Open ${BRAND.mobileAppName} on Google Play`
+                  : `Download ${BRAND.mobileAppName} Android APK`}
+              </Button>
+            </a>
             <Link href="/books">
               <Button variant="primary" size="md">
                 Browse More Books

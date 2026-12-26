@@ -38,6 +38,7 @@ apps/android/build/
 apps/android/*/build/
 apps/android/local.properties
 *.apk
+!apps/website/public/downloads/*.apk
 *.aab
 
 # iOS

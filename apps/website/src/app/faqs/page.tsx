@@ -16,12 +16,12 @@ const FAQS: FaqEntry[] = [
   {
     category: "Purchasing & Catalog",
     question: `How do I browse and purchase a book from ${BRAND.shortName}?`,
-    answer: `Explore published books, editions, and synopses right here on ${BRAND.domain}. To purchase and unlock any digital edition, open the dedicated ${BRAND.mobileAppName} mobile application on Android or iOS, complete payment inside the app, and the book unlocks immediately in My Library.`,
+    answer: `Explore published books and synopses right here on ${BRAND.domain}. Add books to your cart or click Buy Now to complete secure Razorpay checkout with your email address, then log in to the ${BRAND.mobileAppName} Android app with that same email to unlock and read immediately.`,
   },
   {
     category: "JSS Mobile App",
-    question: `How do I read my purchased books in the ${BRAND.mobileAppName} app?`,
-    answer: `Install the native ${BRAND.mobileAppName} application on Android or iOS, sign in with OTP verification, and open My Library to read protected PDF and digital editions in Light, Dark, or Sepia mode with saved reading progress.`,
+    question: `How do I install and read my purchased books in the ${BRAND.mobileAppName} app?`,
+    answer: `Download the native ${BRAND.mobileAppName} Android APK directly from the website (while Google Play Store release is pending), sign in using the same email address you used at checkout with OTP verification, and open My Library to read in Light, Dark, or Sepia mode with saved reading progress.`,
   },
   {
     category: "Device Security",

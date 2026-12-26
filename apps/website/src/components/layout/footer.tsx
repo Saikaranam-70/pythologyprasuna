@@ -67,9 +67,17 @@ export function Footer() {
             <div className="mt-2 mb-4 h-0.5 w-8 bg-gold/60 rounded-full" />
             <ul className="space-y-2.5 text-sm">
               <li>
-                <Link href="/#jss-app" className="hover:text-crimson transition-colors">
-                  Get the {BRAND.mobileAppName} Mobile App
-                </Link>
+                <a
+                  href={BRAND.androidApp.downloadUrl}
+                  download={BRAND.androidApp.isPlayStoreLive ? undefined : BRAND.androidApp.fileName}
+                  target={BRAND.androidApp.isPlayStoreLive ? "_blank" : undefined}
+                  rel={BRAND.androidApp.isPlayStoreLive ? "noopener noreferrer" : undefined}
+                  className="hover:text-crimson transition-colors font-medium text-ink"
+                >
+                  {BRAND.androidApp.isPlayStoreLive
+                    ? `Get the ${BRAND.mobileAppName} Mobile App`
+                    : `Download ${BRAND.mobileAppName} Android App (APK)`}
+                </a>
               </li>
               <li>
                 <Link href="/faqs" className="hover:text-crimson transition-colors">

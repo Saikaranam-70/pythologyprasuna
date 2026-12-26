@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Smartphone, ShieldAlert, CreditCard, RefreshCw, Mail, ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  CreditCard,
+  Download,
+  Mail,
+  RefreshCw,
+  ShieldAlert,
+  Smartphone,
+} from "lucide-react";
 import { JssAppPromo } from "@/components/home/jss-app-promo";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Card } from "@/components/ui/card";
@@ -49,8 +57,23 @@ export default function SupportPage() {
               Installing &amp; Signing Into {BRAND.mobileAppName}
             </h2>
             <p className="text-sm leading-relaxed text-ink-secondary">
-              Download the native {BRAND.mobileAppName} application on Android or iOS and verify with a single-use OTP to unlock your purchased library and sync reading progress.
+              Download the native {BRAND.mobileAppName} application for Android and verify with your purchase email OTP to unlock your library and sync reading progress.
             </p>
+            <div className="pt-1">
+              <a
+                href={BRAND.androidApp.downloadUrl}
+                download={BRAND.androidApp.isPlayStoreLive ? undefined : BRAND.androidApp.fileName}
+                target={BRAND.androidApp.isPlayStoreLive ? "_blank" : undefined}
+                rel={BRAND.androidApp.isPlayStoreLive ? "noopener noreferrer" : undefined}
+              >
+                <Button variant="gold" size="sm">
+                  <Download className="h-4 w-4" />
+                  {BRAND.androidApp.isPlayStoreLive
+                    ? `Get ${BRAND.mobileAppName} on Google Play`
+                    : `Download ${BRAND.mobileAppName} APK (${BRAND.androidApp.sizeLabel})`}
+                </Button>
+              </a>
+            </div>
           </Card>
 
           <Card className="p-7 space-y-3 border-line hover:border-gold/55 transition-colors">

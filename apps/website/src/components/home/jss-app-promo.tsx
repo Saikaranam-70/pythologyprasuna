@@ -3,6 +3,7 @@ import Image from "next/image";
 import {
   BookOpen,
   CheckCircle2,
+  Download,
   Moon,
   ShieldCheck,
   Smartphone,
@@ -33,20 +34,20 @@ export function JssAppPromo() {
         </div>
 
         <h2 className="font-serif text-3xl sm:text-4xl font-bold leading-tight text-white">
-          Purchase &amp; Study Seamlessly in{" "}
+          Purchase on Website &amp; Read in{" "}
           <span className="text-gold-soft">{BRAND.mobileAppName}</span>
         </h2>
 
         <p className="max-w-xl text-sm sm:text-base leading-relaxed text-[#C9D2E0]">
-          Explore verified medical publications on{" "}
-          <strong className="text-white">{BRAND.domain}</strong>, then open the native{" "}
-          <strong className="text-gold-soft">{BRAND.mobileAppName}</strong> mobile application on Android or iOS to purchase editions, unlock your library, and read comfortably anywhere.
+          Purchase medical editions securely on{" "}
+          <strong className="text-white">{BRAND.domain}</strong> with your email address, then install and sign in to the native{" "}
+          <strong className="text-gold-soft">{BRAND.mobileAppName}</strong> Android reader app with that same email to unlock your library immediately.
         </p>
 
         <ul className="grid gap-3 sm:grid-cols-2 pt-1 text-xs sm:text-sm text-[#D6DEE9]">
           <li className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-gold-soft shrink-0" />
-            <span>Native Android &amp; iOS reader experience</span>
+            <span>Native Android reader experience</span>
           </li>
           <li className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-gold-soft shrink-0" />
@@ -54,7 +55,7 @@ export function JssAppPromo() {
           </li>
           <li className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-gold-soft shrink-0" />
-            <span>Reading progress &amp; bookmarks sync</span>
+            <span>Instant email-to-library sync</span>
           </li>
           <li className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-gold-soft shrink-0" />
@@ -62,10 +63,23 @@ export function JssAppPromo() {
           </li>
         </ul>
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Link href="/support">
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <a
+            href={BRAND.androidApp.downloadUrl}
+            download={BRAND.androidApp.isPlayStoreLive ? undefined : BRAND.androidApp.fileName}
+            target={BRAND.androidApp.isPlayStoreLive ? "_blank" : undefined}
+            rel={BRAND.androidApp.isPlayStoreLive ? "noopener noreferrer" : undefined}
+          >
             <Button variant="gold" size="md">
-              <Smartphone className="h-4 w-4" /> Explore {BRAND.mobileAppName} App Support
+              <Download className="h-4 w-4" />
+              {BRAND.androidApp.isPlayStoreLive
+                ? `Download ${BRAND.mobileAppName} on Google Play`
+                : `Download ${BRAND.mobileAppName} Android APK (${BRAND.androidApp.sizeLabel})`}
+            </Button>
+          </a>
+          <Link href="/support">
+            <Button variant="outlineDark" size="md">
+              <Smartphone className="h-4 w-4" /> App Support
             </Button>
           </Link>
           <Link href="/faqs">
@@ -74,6 +88,12 @@ export function JssAppPromo() {
             </Button>
           </Link>
         </div>
+
+        {!BRAND.androidApp.isPlayStoreLive && (
+          <p className="text-[11px] leading-relaxed text-[#A7B8D4]">
+            Direct Android APK build for client &amp; reader access while the Google Play Store release is finalized. After downloading, open the APK file on Android and allow installs from your browser if prompted.
+          </p>
+        )}
       </div>
 
       {/* Right Crisp Mobile Reader Preview Mockup */}
