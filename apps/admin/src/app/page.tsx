@@ -140,7 +140,7 @@ export default function AdminDashboardPage() {
                 : "Backend API not connected"}
             </p>
             <p className="text-xs text-ink-secondary mt-0.5">
-              Sign in with your verified administrator Gmail (`pathologyprasuna@gmail.com`) via OTP to view live database metrics.
+              Sign in with your verified administrator email via OTP to view live database metrics.
             </p>
           </div>
         </div>

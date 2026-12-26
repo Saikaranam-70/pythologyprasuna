@@ -54,7 +54,7 @@ export default function AdminLoginPage() {
 
   const emailForm = useForm<z.infer<typeof emailSchema>>({
     resolver: zodResolver(emailSchema),
-    defaultValues: { email: ADMIN_EMAIL },
+    defaultValues: { email: "" },
   });
 
   const otpForm = useForm<z.infer<typeof otpSchema>>({
@@ -169,17 +169,13 @@ export default function AdminLoginPage() {
 
         {!otpSentEmail ? (
           <form onSubmit={emailForm.handleSubmit(onRequestOtp)} className="space-y-4" noValidate>
-            <div className="rounded-lg border border-gold/40 bg-subtle/60 px-3 py-2 text-xs text-ink-secondary">
-              One-time login codes are sent exclusively to{" "}
-              <strong className="text-ink">{ADMIN_EMAIL}</strong>.
-            </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
-                Authorized Admin Gmail
+                Admin Email
               </label>
               <Input
                 type="email"
-                placeholder={ADMIN_EMAIL}
+                placeholder="Enter authorized admin email"
                 {...emailForm.register("email")}
               />
               {emailForm.formState.errors.email && (
