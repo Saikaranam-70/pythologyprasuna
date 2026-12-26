@@ -10,6 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/account", "/cart", "/checkout", "/search", "/api/"],
       },
     ],
+    host: BRAND.siteUrl,
     sitemap: `${BRAND.siteUrl}/sitemap.xml`,
   };
 }

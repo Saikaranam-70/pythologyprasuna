@@ -38,14 +38,39 @@ export async function generateMetadata({ params }: BookDetailPageProps): Promise
   if (!book) {
     return { title: "Book Not Found" };
   }
+  const authorNames = book.authors.map((a) => a.name).join(", ") || BRAND.doctor.name;
+  const metaTitle = book.seo?.metaTitle || `${book.title} — ${authorNames}`;
+  const metaDesc = book.seo?.metaDescription || book.synopsis;
+  const coverImage = book.coverUrl || BRAND.logo.primary;
+
   return {
-    title: book.seo?.metaTitle || book.title,
-    description: book.seo?.metaDescription || book.synopsis,
+    title: metaTitle,
+    description: metaDesc,
+    keywords: [
+      book.title,
+      authorNames,
+      ...book.categories.map((c) => c.name),
+      ...(book.tags || []),
+      ...(book.isbn ? [book.isbn] : []),
+      BRAND.shortName,
+      BRAND.domain,
+    ],
+    authors: [{ name: authorNames }],
     alternates: { canonical: `/books/${book.slug}` },
     openGraph: {
-      title: book.title,
-      description: book.synopsis,
-      images: book.coverUrl ? [book.coverUrl] : [BRAND.logo.primary],
+      type: "book",
+      title: metaTitle,
+      description: metaDesc,
+      url: `${BRAND.siteUrl}/books/${book.slug}`,
+      isbn: book.isbn,
+      authors: [authorNames],
+      images: [{ url: coverImage, alt: book.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: metaTitle,
+      description: metaDesc,
+      images: [coverImage],
     },
   };
 }
@@ -71,22 +96,87 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
   const effectivePrice = book.discountPriceMinor ?? book.priceMinor;
   const authorNames = book.authors.map((a) => a.name).join(", ") || BRAND.doctor.name;
 
+  const bookUrl = `${BRAND.siteUrl}/books/${book.slug}`;
+  const bookImage = book.coverUrl || `${BRAND.siteUrl}${BRAND.logo.primary}`;
+
   const bookJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Book",
-    name: book.title,
-    author: { "@type": "Person", name: authorNames },
-    publisher: { "@type": "Organization", name: book.publisher || BRAND.shortName },
-    isbn: book.isbn,
-    inLanguage: book.language,
-    numberOfPages: book.pageCount,
-    datePublished: book.publicationDate,
-    offers: {
-      "@type": "Offer",
-      price: (effectivePrice / 100).toFixed(2),
-      priceCurrency: book.currency || "INR",
-      availability: "https://schema.org/InStock",
-    },
+    "@graph": [
+      {
+        "@type": "Book",
+        "@id": `${bookUrl}#book`,
+        name: book.title,
+        url: bookUrl,
+        image: bookImage,
+        description: book.synopsis,
+        bookFormat: "https://schema.org/EBook",
+        author: {
+          "@type": "Person",
+          name: authorNames,
+        },
+        publisher: {
+          "@type": "Organization",
+          name: book.publisher || BRAND.shortName,
+          url: BRAND.siteUrl,
+        },
+        isbn: book.isbn,
+        inLanguage: book.language || "English",
+        numberOfPages: book.pageCount,
+        datePublished: book.publicationDate,
+        offers: {
+          "@type": "Offer",
+          url: bookUrl,
+          price: (effectivePrice / 100).toFixed(2),
+          priceCurrency: book.currency || "INR",
+          availability: "https://schema.org/InStock",
+          seller: {
+            "@type": "Organization",
+            name: BRAND.shortName,
+          },
+        },
+        ...(book.reviewCount > 0 && {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: book.ratingAvg.toFixed(1),
+            reviewCount: book.reviewCount,
+            bestRating: "5",
+            worstRating: "1",
+          },
+        }),
+        ...(reviews.length > 0 && {
+          review: reviews.slice(0, 5).map((r) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: r.reviewerName || "Verified Reader" },
+            reviewRating: {
+              "@type": "Rating",
+              ratingValue: String(r.rating),
+              bestRating: "5",
+              worstRating: "1",
+            },
+            name: r.title,
+            reviewBody: r.body,
+          })),
+        }),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: BRAND.siteUrl },
+          { "@type": "ListItem", position: 2, name: "Explore Books", item: `${BRAND.siteUrl}/books` },
+          ...(book.categories[0]
+            ? [
+                {
+                  "@type": "ListItem",
+                  position: 3,
+                  name: book.categories[0].name,
+                  item: `${BRAND.siteUrl}/books?category=${encodeURIComponent(book.categories[0].slug)}`,
+                },
+                { "@type": "ListItem", position: 4, name: book.title, item: bookUrl },
+              ]
+            : [{ "@type": "ListItem", position: 3, name: book.title, item: bookUrl }]),
+        ],
+      },
+    ],
   };
 
   return (

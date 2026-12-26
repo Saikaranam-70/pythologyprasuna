@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -30,6 +31,15 @@ import {
 } from "@/lib/api/catalog";
 import { BRAND } from "@/lib/brand";
 
+export const metadata: Metadata = {
+  title: {
+    absolute: `${BRAND.shortName} | Pathology & Medical Books by ${BRAND.doctor.name}`,
+  },
+  description:
+    "Official digital publishing platform of Dr. Siva Kumar (MBBS, MD Pathology, Professor of Pathology, 14 Years Teaching Experience). Buy pathology manuals and medical books on pathologyprasuna.com and read in the JSS app.",
+  alternates: { canonical: "/" },
+};
+
 export const revalidate = 15;
 
 export default async function HomePage() {
@@ -60,8 +70,29 @@ export default async function HomePage() {
   const newReleases = newReleasesRes.items;
   const recommendedBooks = featuredBooks.length > 0 ? featuredBooks : newReleases;
 
+  const catalogItemListJsonLd =
+    heroBooks.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: `${BRAND.shortName} Catalog`,
+          itemListElement: heroBooks.slice(0, 10).map((book, idx) => ({
+            "@type": "ListItem",
+            position: idx + 1,
+            url: `${BRAND.siteUrl}/books/${book.slug}`,
+            name: book.title,
+          })),
+        }
+      : null;
+
   return (
     <div>
+      {catalogItemListJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(catalogItemListJsonLd) }}
+        />
+      )}
       {/* 1. Editorial Hero Showcase */}
       <HeroSection
         heading={cms.heroHeading || "Explore Knowledge. Expand Understanding."}

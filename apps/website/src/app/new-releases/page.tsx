@@ -5,9 +5,13 @@ import { BookCardSkeleton } from "@/components/ui/skeleton-card";
 import { fetchBooks, fetchPublishedCategories } from "@/lib/api/catalog";
 
 export const metadata: Metadata = {
-  title: "New Releases",
-  description: "Latest educational books and medical resources from Dr. Siva Kumar.",
+  title: "New Releases & Latest Editions",
+  description: "Latest pathology textbooks, clinical handbooks, and study resources published by Dr. Siva Kumar.",
   alternates: { canonical: "/new-releases" },
+  openGraph: {
+    title: "New Releases | Knowledge of Quantum Medicine",
+    description: "Newly published educational medical editions by Dr. Siva Kumar.",
+  },
 };
 
 export const revalidate = 15;

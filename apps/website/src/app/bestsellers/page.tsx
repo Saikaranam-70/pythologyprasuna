@@ -5,9 +5,13 @@ import { BookCardSkeleton } from "@/components/ui/skeleton-card";
 import { fetchBooks, fetchPublishedCategories } from "@/lib/api/catalog";
 
 export const metadata: Metadata = {
-  title: "Bestsellers",
-  description: "Top educational books from Knowledge of Quantum Medicine.",
+  title: "Bestselling Pathology & Medical Books",
+  description: "Top-rated and bestselling medical education books from Knowledge of Quantum Medicine by Dr. Siva Kumar.",
   alternates: { canonical: "/bestsellers" },
+  openGraph: {
+    title: "Bestsellers | Knowledge of Quantum Medicine",
+    description: "Most popular pathology and clinical reference editions by Dr. Siva Kumar.",
+  },
 };
 
 export const revalidate = 15;

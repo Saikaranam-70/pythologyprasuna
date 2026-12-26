@@ -11,9 +11,14 @@ import { Card } from "@/components/ui/card";
 import { BRAND, SUGGESTED_SUBJECT_AREAS } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Categories",
-  description: `Explore active educational categories published by ${BRAND.shortName}.`,
+  title: "Subject Categories",
+  description: `Explore Pathology, Clinical Education, Reference Books, and Medical Education categories published by ${BRAND.shortName}.`,
   alternates: { canonical: "/categories" },
+  openGraph: {
+    title: `Categories | ${BRAND.shortName}`,
+    description: `Browse subject collections curated by ${BRAND.doctor.name}.`,
+    url: `${BRAND.siteUrl}/categories`,
+  },
 };
 
 export const revalidate = 15;

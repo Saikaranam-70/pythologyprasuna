@@ -22,9 +22,31 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: `About ${BRAND.doctor.name}`,
-  description: `${BRAND.doctor.name} (${BRAND.doctor.qualifications}), ${BRAND.doctor.designation} with ${BRAND.doctor.teachingExperience} — Founder of ${BRAND.shortName}.`,
+  title: `About ${BRAND.doctor.name} — Professor of Pathology`,
+  description: `${BRAND.doctor.name} (${BRAND.doctor.qualifications}), ${BRAND.doctor.designation} with ${BRAND.doctor.teachingExperience} — Founder & Author at ${BRAND.shortName} (${BRAND.domain}).`,
+  keywords: [
+    BRAND.doctor.name,
+    "Dr. Siva Kumar Pathology",
+    "MBBS MD Pathology",
+    "Professor of Pathology",
+    BRAND.shortName,
+    BRAND.domain,
+  ],
   alternates: { canonical: "/about" },
+  openGraph: {
+    type: "profile",
+    title: `${BRAND.doctor.name} — ${BRAND.doctor.qualifications}`,
+    description: `${BRAND.doctor.designation} (${BRAND.doctor.teachingExperience}) at ${BRAND.shortName}.`,
+    url: `${BRAND.siteUrl}/about`,
+    images: [
+      {
+        url: BRAND.doctor.portrait,
+        width: 800,
+        height: 960,
+        alt: BRAND.doctor.portraitAlt,
+      },
+    ],
+  },
 };
 
 export const revalidate = 15;
@@ -39,8 +61,30 @@ export default async function AboutPage() {
   const publishedBooks =
     authorBooksRes.items.length > 0 ? authorBooksRes.items : fallbackBooksRes.items;
 
+  const profileJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        url: `${BRAND.siteUrl}/about`,
+        mainEntity: { "@id": `${BRAND.siteUrl}/#dr-siva-kumar` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: BRAND.siteUrl },
+          { "@type": "ListItem", position: 2, name: `About ${BRAND.doctor.name}`, item: `${BRAND.siteUrl}/about` },
+        ],
+      },
+    ],
+  };
+
   return (
     <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(profileJsonLd) }}
+      />
       {/* Academic Profile Navy & Gold Hero Band */}
       <section className="relative overflow-hidden border-b border-gold/30 bg-navy text-[#F5F0E7]">
         <div

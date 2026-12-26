@@ -32,10 +32,29 @@ const newsreader = Newsreader({
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.siteUrl),
   title: {
-    default: `${BRAND.shortName} | Educational Medical Publishing by ${BRAND.doctor.name}`,
+    default: `${BRAND.shortName} | Pathology & Medical Books by ${BRAND.doctor.name}`,
     template: `%s | ${BRAND.shortName}`,
   },
-  description: BRAND.description,
+  description:
+    "Official medical and educational digital publishing platform of Dr. Siva Kumar (MBBS, MD Pathology, Professor of Pathology, 14 Years Teaching Experience). Explore pathology manuals, clinical reference textbooks, and study resources on pathologyprasuna.com for the JSS reader app.",
+  keywords: [
+    "Knowledge of Quantum Medicine",
+    "Pathology Prasuna",
+    "pathologyprasuna.com",
+    "Dr. Siva Kumar",
+    "Dr. Siva Kumar Pathology",
+    "MBBS MD Pathology books",
+    "Pathology digital textbooks India",
+    "Diagnostic Cytopathology Handbook",
+    "Systemic Histopathology Practical Manual",
+    "Clinical Hematology Marrow Correlation",
+    "JSS Reader App",
+    "medical education ebooks",
+  ],
+  authors: [{ name: `${BRAND.doctor.name}, ${BRAND.doctor.qualifications}`, url: `${BRAND.siteUrl}/about` }],
+  creator: BRAND.doctor.name,
+  publisher: BRAND.shortName,
+  category: "Medical Education",
   alternates: {
     canonical: "/",
   },
@@ -53,6 +72,12 @@ export const metadata: Metadata = {
         height: 512,
         alt: BRAND.logo.alt,
       },
+      {
+        url: BRAND.doctor.portrait,
+        width: 800,
+        height: 960,
+        alt: BRAND.doctor.portraitAlt,
+      },
     ],
   },
   twitter: {
@@ -64,7 +89,17 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 const THEME_INIT_SCRIPT = `
@@ -87,16 +122,57 @@ export default function RootLayout({
 }>) {
   const organizationJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Organization",
-    name: BRAND.shortName,
-    url: BRAND.siteUrl,
-    logo: `${BRAND.siteUrl}${BRAND.logo.primary}`,
-    founder: {
-      "@type": "Person",
-      name: BRAND.doctor.name,
-      jobTitle: BRAND.doctor.designation,
-      description: `${BRAND.doctor.qualifications}, ${BRAND.doctor.teachingExperience}`,
-    },
+    "@graph": [
+      {
+        "@type": "EducationalOrganization",
+        "@id": `${BRAND.siteUrl}/#organization`,
+        name: BRAND.shortName,
+        alternateName: ["Pathology Prasuna", "KQM Publishing", BRAND.name],
+        url: BRAND.siteUrl,
+        logo: {
+          "@type": "ImageObject",
+          url: `${BRAND.siteUrl}${BRAND.logo.primary}`,
+        },
+        founder: { "@id": `${BRAND.siteUrl}/#dr-siva-kumar` },
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          email: BRAND.supportEmail,
+          availableLanguage: ["English"],
+        },
+      },
+      {
+        "@type": "Person",
+        "@id": `${BRAND.siteUrl}/#dr-siva-kumar`,
+        name: BRAND.doctor.name,
+        honorificSuffix: BRAND.doctor.qualifications,
+        jobTitle: BRAND.doctor.designation,
+        description: `${BRAND.doctor.qualifications}, ${BRAND.doctor.designation} with ${BRAND.doctor.teachingExperience}.`,
+        image: `${BRAND.siteUrl}${BRAND.doctor.portrait}`,
+        url: `${BRAND.siteUrl}/about`,
+        worksFor: { "@id": `${BRAND.siteUrl}/#organization` },
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${BRAND.siteUrl}/#website`,
+        url: BRAND.siteUrl,
+        name: BRAND.shortName,
+        publisher: { "@id": `${BRAND.siteUrl}/#organization` },
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${BRAND.siteUrl}/books?q={search_term_string}`,
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "MobileApplication",
+        name: `${BRAND.mobileAppName} — ${BRAND.shortName} Reader`,
+        operatingSystem: "Android",
+        applicationCategory: "EducationalApplication",
+        url: `${BRAND.siteUrl}/#jss-app`,
+        publisher: { "@id": `${BRAND.siteUrl}/#organization` },
+      },
+    ],
   };
 
   return (

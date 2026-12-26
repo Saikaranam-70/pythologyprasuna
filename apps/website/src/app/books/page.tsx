@@ -6,9 +6,21 @@ import { fetchBooks, fetchPublishedCategories } from "@/lib/api/catalog";
 import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Explore Books",
-  description: `Browse verified medical and educational digital books published by ${BRAND.shortName} and ${BRAND.doctor.name}.`,
+  title: "Explore Medical & Pathology Books",
+  description: `Browse verified pathology, clinical education, and medical textbooks published by ${BRAND.shortName} and ${BRAND.doctor.name} on ${BRAND.domain}.`,
+  keywords: [
+    "Pathology Books",
+    "Medical Textbooks India",
+    BRAND.doctor.name,
+    BRAND.shortName,
+    "MBBS Pathology Reference",
+  ],
   alternates: { canonical: "/books" },
+  openGraph: {
+    title: `Explore Books | ${BRAND.shortName}`,
+    description: `Search and purchase educational medical books authored by ${BRAND.doctor.name}.`,
+    url: `${BRAND.siteUrl}/books`,
+  },
 };
 
 export const dynamic = "force-dynamic";
