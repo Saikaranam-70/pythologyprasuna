@@ -10,6 +10,7 @@ import {
   X,
   Home,
   ChevronDown,
+  ShoppingBag,
   Sun,
   Moon,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { AnnouncementBar } from "./announcement-bar";
 import { BrandLogo } from "./brand-logo";
 import { MobileNavigation } from "./mobile-navigation";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useCart } from "@/components/providers/cart-provider";
 import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
 
@@ -41,6 +43,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const { items: cartItems, setDrawerOpen } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -257,6 +260,20 @@ export function Navbar() {
             )}
           >
             <Search className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label={`Shopping cart (${cartItems.length} items)`}
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-300/25 bg-[#091742]/80 text-[#DAE6FF] transition-colors hover:border-cyan-400/60 hover:text-white cursor-pointer"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            {cartItems.length > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF2A5E] px-1 text-[10px] font-bold text-white shadow-xs">
+                {cartItems.length}
+              </span>
+            )}
           </button>
 
           <Link

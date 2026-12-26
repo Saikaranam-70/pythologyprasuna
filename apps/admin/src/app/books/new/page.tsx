@@ -40,6 +40,7 @@ const bookSchema = z.object({
   priceInr: z.coerce.number().positive("Price must be greater than 0."),
   discountPriceInr: z.coerce.number().nonnegative().optional(),
   format: z.enum(["EPUB", "PDF"]),
+  googlePlayProductId: z.string().optional(),
   coverUrl: z.string().optional(),
   previewEnabled: z.boolean(),
   featured: z.boolean(),
@@ -95,6 +96,7 @@ export default function NewBookWizardPage() {
       highlightsText: "",
       priceInr: 499,
       format: "PDF" as const,
+      googlePlayProductId: "",
       coverUrl: "",
       previewEnabled: false,
       featured: true,
@@ -150,6 +152,7 @@ export default function NewBookWizardPage() {
           : null,
         currency: "INR",
         format: values.format,
+        googlePlayProductId: values.googlePlayProductId?.trim() || null,
         coverUrl: values.coverUrl?.trim() || null,
         previewEnabled: values.previewEnabled,
         featured: values.featured,
@@ -383,6 +386,19 @@ export default function NewBookWizardPage() {
                   </label>
                   <Input type="number" {...form.register("discountPriceInr")} />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                  Google Play Product ID / SKU (optional)
+                </label>
+                <Input
+                  placeholder="Auto-generated e.g. kqm_book_clinical_hematology"
+                  {...form.register("googlePlayProductId")}
+                />
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  Leave blank to auto-generate (<code>kqm_book_&lt;slug&gt;</code>), or match your Play Console Managed Product ID.
+                </p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 pt-2">

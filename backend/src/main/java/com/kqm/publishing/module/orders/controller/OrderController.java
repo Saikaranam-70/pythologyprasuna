@@ -3,14 +3,19 @@ package com.kqm.publishing.module.orders.controller;
 import com.kqm.publishing.common.api.ApiResponse;
 import com.kqm.publishing.common.exception.AppException;
 import com.kqm.publishing.common.security.AuthenticatedPrincipal;
+import com.kqm.publishing.common.security.RateLimitService;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.OrderDoc;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.OrderMongoRepository;
 import com.kqm.publishing.module.orders.service.OrderPaymentService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -19,10 +24,16 @@ import java.util.Map;
 public class OrderController {
     private final OrderPaymentService orderPaymentService;
     private final OrderMongoRepository orderRepo;
+    private final RateLimitService rateLimitService;
 
-    public OrderController(OrderPaymentService orderPaymentService, OrderMongoRepository orderRepo) {
+    public OrderController(
+        OrderPaymentService orderPaymentService,
+        OrderMongoRepository orderRepo,
+        RateLimitService rateLimitService
+    ) {
         this.orderPaymentService = orderPaymentService;
         this.orderRepo = orderRepo;
+        this.rateLimitService = rateLimitService;
     }
 
     public record QuoteRequest(@NotEmpty List<String> bookIds, String couponCode) {}
@@ -32,6 +43,28 @@ public class OrderController {
         String couponCode,
         Map<String, String> billingAddress
     ) {}
+
+    public record WebsiteCheckoutRequest(
+        @NotBlank @Email String email,
+        String fullName,
+        String phone,
+        @NotEmpty List<String> bookIds,
+        String couponCode
+    ) {}
+
+    @PostMapping("/website-checkout")
+    public ApiResponse<OrderPaymentService.WebsiteOrderResult> websiteCheckout(
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+        @Valid @RequestBody WebsiteCheckoutRequest req,
+        HttpServletRequest http
+    ) {
+        String forwarded = http.getHeader("X-Forwarded-For");
+        String ip = (forwarded != null && !forwarded.isBlank()) ? forwarded.split(",")[0].trim() : http.getRemoteAddr();
+        rateLimitService.checkLimit("web-checkout:" + ip, 30, Duration.ofMinutes(10));
+        return ApiResponse.ok(orderPaymentService.createWebsiteRazorpayOrder(
+            req.email(), req.fullName(), req.phone(), req.bookIds(), req.couponCode(), idempotencyKey
+        ));
+    }
 
     @PostMapping("/quote")
     public ApiResponse<OrderPaymentService.QuoteSummary> quote(@Valid @RequestBody QuoteRequest req) {

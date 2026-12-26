@@ -149,4 +149,35 @@ class OrderPaymentWebhookTest {
         assertEquals("PAID", ok.status());
         verify(entitlementService, times(1)).grantForPaidOrder(order);
     }
+
+    @Test
+    void verifiesWebsiteEmailCheckoutPaymentAndGrantsEntitlementForBuyerEmail() {
+        UserDoc buyer = new UserDoc();
+        buyer.setId("buyer-1");
+        buyer.setEmail("reader@example.com");
+
+        OrderDoc order = new OrderDoc();
+        order.setId("ord-web-1");
+        order.setOrderNumber("KQM-2026");
+        order.setUserId("buyer-1");
+        order.setItems(List.of(new OrderDoc.OrderLineItem("book-1", "Quantum Pathology", 74900, 0, 0, 74900)));
+
+        PaymentDoc payment = new PaymentDoc();
+        payment.setOrderId("ord-web-1");
+        payment.setUserId("buyer-1");
+        payment.setRazorpayOrderId("order_live_999");
+
+        when(orderRepo.findById("ord-web-1")).thenReturn(Optional.of(order));
+        when(userRepo.findById("buyer-1")).thenReturn(Optional.of(buyer));
+        when(paymentRepo.findByRazorpayOrderId("order_live_999")).thenReturn(Optional.of(payment));
+
+        String validSig = HmacUtil.hmacSha256Hex("order_live_999|pay_live_888", "rzp_test_secret");
+        var res = service.verifyWebsiteRazorpayPayment(
+            "Reader@Example.com", "ord-web-1", "order_live_999", "pay_live_888", validSig
+        );
+        assertTrue(res.confirmed());
+        assertEquals("reader@example.com", res.customerEmail());
+        assertEquals(List.of("Quantum Pathology"), res.unlockedBookTitles());
+        verify(entitlementService, times(1)).grantForPaidOrder(order);
+    }
 }

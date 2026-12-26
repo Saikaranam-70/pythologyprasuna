@@ -272,16 +272,12 @@ fun JssNavHost(
                     ownedLibraryBook = ownedBook,
                     wishlisted = selected?.id in catalogState.wishlistBookIds,
                     catalogState = catalogState,
+                    authEmail = authState.email,
                     onToggleWishlist = catalogVm::toggleWishlist,
-                    onApplyCoupon = catalogVm::applyCoupon,
-                    onStartGatewayOrder = catalogVm::initiateGatewayOrder,
-                    onCompleteTestPayment = { orderId, method, outcome ->
-                        catalogVm.completeTestGateway(orderId, method, outcome) {
-                            readerVm.syncLibrary()
-                            notificationsVm.refreshNotifications(force = true, emitSystemPopup = true)
-                        }
+                    onRefreshLibrary = {
+                        readerVm.syncLibrary()
+                        catalogVm.refreshCatalog()
                     },
-                    onDismissGateway = catalogVm::resetGatewaySession,
                     onReadNow = { libBook ->
                         readerVm.openBook(libBook)
                         navController.navigate("reader")

@@ -17,6 +17,10 @@ public class EntitlementService {
     }
 
     public void grantForPaidOrder(OrderDoc order) {
+        grantForPaidOrder(order, "WEBSITE_RAZORPAY");
+    }
+
+    public void grantForPaidOrder(OrderDoc order, String sourceType) {
         for (OrderDoc.OrderLineItem item : order.getItems()) {
             boolean alreadyActive = entitlementRepo
                 .findByUserIdAndBookIdAndStatus(order.getUserId(), item.bookId(), "ACTIVE")
@@ -26,7 +30,7 @@ public class EntitlementService {
                 entitlement.setUserId(order.getUserId());
                 entitlement.setBookId(item.bookId());
                 entitlement.setSourceOrderId(order.getId());
-                entitlement.setSourceType("WEBSITE_RAZORPAY");
+                entitlement.setSourceType(sourceType != null ? sourceType : "WEBSITE_RAZORPAY");
                 entitlement.setStatus("ACTIVE");
                 entitlement.setGrantedAt(Instant.now());
                 entitlementRepo.save(entitlement);

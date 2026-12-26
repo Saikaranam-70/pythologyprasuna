@@ -39,6 +39,7 @@ public class BookDoc {
     private boolean bestseller;
     private boolean newRelease;
     private String format = "EPUB";
+    private String googlePlayProductId;
     private String coverUrl;
     private List<String> promoImages = List.of();
     private double ratingAvg;
@@ -100,6 +101,8 @@ public class BookDoc {
     public void setNewRelease(boolean newRelease) { this.newRelease = newRelease; }
     public String getFormat() { return format; }
     public void setFormat(String format) { this.format = format; }
+    public String getGooglePlayProductId() { return googlePlayProductId; }
+    public void setGooglePlayProductId(String googlePlayProductId) { this.googlePlayProductId = googlePlayProductId; }
     public String getCoverUrl() { return coverUrl; }
     public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
     public List<String> getPromoImages() { return promoImages; }

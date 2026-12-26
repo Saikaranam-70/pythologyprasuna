@@ -43,6 +43,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/api/v1/payments/razorpay/webhook").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/orders/quote", "/api/v1/orders/website-checkout", "/api/v1/payments/razorpay/verify-website").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/books/**", "/api/v1/categories/**", "/api/v1/authors/**", "/api/v1/cms/public/**", "/api/v1/reviews/book/**", "/api/v1/reviews/recent-verified").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/newsletter/subscribe", "/api/v1/support/contact").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole(

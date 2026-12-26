@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Inter, Newsreader, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { CartProvider } from "@/components/providers/cart-provider";
 import { Navbar } from "@/components/layout/navbar";
+import { CartDrawer } from "@/components/layout/cart-drawer";
 import { Footer } from "@/components/layout/footer";
 import { BRAND } from "@/lib/brand";
 
@@ -112,9 +114,12 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-canvas text-ink">
         <ThemeProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <CartProvider>
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <CartDrawer />
+          </CartProvider>
         </ThemeProvider>
       </body>
     </html>

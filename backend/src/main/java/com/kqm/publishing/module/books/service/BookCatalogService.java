@@ -47,8 +47,49 @@ public class BookCatalogService {
         boolean isBestseller,
         boolean isNewRelease,
         String format,
+        String googlePlayProductId,
         Map<String, String> seo
-    ) {}
+    ) {
+        public BookDto(
+            String id,
+            String slug,
+            String title,
+            String subtitle,
+            List<AuthorDoc> authors,
+            List<CategoryDoc> categories,
+            String publisher,
+            String isbn,
+            String language,
+            Integer pageCount,
+            String publicationDate,
+            String synopsis,
+            String descriptionHtml,
+            List<String> highlights,
+            List<String> tags,
+            String coverUrl,
+            List<String> promoImages,
+            long priceMinor,
+            Long discountPriceMinor,
+            String currency,
+            double ratingAvg,
+            int reviewCount,
+            boolean previewEnabled,
+            Integer previewPagesCount,
+            boolean isFeatured,
+            boolean isBestseller,
+            boolean isNewRelease,
+            String format,
+            Map<String, String> seo
+        ) {
+            this(
+                id, slug, title, subtitle, authors, categories, publisher, isbn, language,
+                pageCount, publicationDate, synopsis, descriptionHtml, highlights, tags,
+                coverUrl, promoImages, priceMinor, discountPriceMinor, currency,
+                ratingAvg, reviewCount, previewEnabled, previewPagesCount,
+                isFeatured, isBestseller, isNewRelease, format, null, seo
+            );
+        }
+    }
 
     public BookCatalogService(
         BookMongoRepository bookRepo,
@@ -130,8 +171,19 @@ public class BookCatalogService {
             b.getHighlights(), b.getTags(), b.getCoverUrl(), b.getPromoImages(),
             b.getPriceMinor(), b.getDiscountPriceMinor(), b.getCurrency(),
             b.getRatingAvg(), b.getReviewCount(), b.isPreviewEnabled(), b.getPreviewPagesCount(),
-            b.isFeatured(), b.isBestseller(), b.isNewRelease(), b.getFormat(), b.getSeo()
+            b.isFeatured(), b.isBestseller(), b.isNewRelease(), b.getFormat(),
+            resolvePlayProductId(b), b.getSeo()
         );
+    }
+
+    public static String resolvePlayProductId(BookDoc b) {
+        if (b.getGooglePlayProductId() != null && !b.getGooglePlayProductId().isBlank()) {
+            return b.getGooglePlayProductId().trim().toLowerCase();
+        }
+        String raw = b.getSlug() != null && !b.getSlug().isBlank() ? b.getSlug() : b.getId();
+        String sanitized = raw.toLowerCase().replaceAll("[^a-z0-9_.]+", "_").replaceAll("^_+|_+$", "");
+        String sku = "kqm_book_" + sanitized;
+        return sku.length() > 80 ? sku.substring(0, 80) : sku;
     }
 
     private long effectivePrice(BookDoc b) {

@@ -6,6 +6,7 @@ import com.kqm.publishing.common.security.AuthenticatedPrincipal;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.*;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
 import com.kqm.publishing.module.audit.service.AuditService;
+import com.kqm.publishing.module.books.service.BookCatalogService;
 import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
 import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
@@ -150,6 +151,7 @@ public class AdminController {
         if (doc.getAuthorIds() == null || doc.getAuthorIds().isEmpty()) {
             authorRepo.findBySlug("dr-siva-kumar").ifPresent(a -> doc.setAuthorIds(List.of(a.getId())));
         }
+        doc.setGooglePlayProductId(BookCatalogService.resolvePlayProductId(doc));
         doc.setCreatedAt(Instant.now());
         doc.setUpdatedAt(Instant.now());
         BookDoc saved = bookRepo.save(doc);
@@ -176,6 +178,7 @@ public class AdminController {
         BookDoc existing = bookRepo.findById(bookId)
             .orElseThrow(() -> AppException.notFound("BOOK_NOT_FOUND", "Book not found."));
         update.setId(existing.getId());
+        update.setGooglePlayProductId(BookCatalogService.resolvePlayProductId(update));
         update.setCreatedAt(existing.getCreatedAt());
         update.setUpdatedAt(Instant.now());
         BookDoc saved = bookRepo.save(update);

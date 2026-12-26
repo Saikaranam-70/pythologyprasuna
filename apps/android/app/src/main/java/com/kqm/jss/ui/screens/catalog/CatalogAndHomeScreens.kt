@@ -41,13 +41,12 @@ import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -59,7 +58,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -965,18 +963,11 @@ fun BookCardCompact(
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
                     Text(
-                        text = "₹${(book.discountPriceMinor ?: book.priceMinor) / 100}",
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleSmall,
+                        text = "${book.format ?: "Digital"} • ${book.pageCount ?: 1}p",
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    if (book.discountPriceMinor != null && book.discountPriceMinor < book.priceMinor) {
-                        Text(
-                            text = "₹${book.priceMinor / 100}",
-                            style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     if (book.reviewCount > 0) {
                         Spacer(Modifier.weight(1f))
                         Icon(
@@ -1127,14 +1118,10 @@ fun ExploreScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    "₹${(book.discountPriceMinor ?: book.priceMinor) / 100}",
-                                    fontWeight = FontWeight.Bold,
+                                    "${book.format ?: "Digital"} Edition • ${book.pageCount ?: 1} pages",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    "• Digital Book",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1218,7 +1205,7 @@ fun SearchScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                "$author • ₹${(book.discountPriceMinor ?: book.priceMinor) / 100}",
+                                "$author • ${book.format ?: "Digital"} Edition",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
@@ -1313,18 +1300,15 @@ fun CategoriesScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookDetailsScreen(
     book: BookDto?,
     ownedLibraryBook: LibraryBookEntity?,
     wishlisted: Boolean,
     catalogState: CatalogUiState,
+    authEmail: String = "",
     onToggleWishlist: (String) -> Unit,
-    onApplyCoupon: (String, String) -> Unit,
-    onStartGatewayOrder: (String, String?) -> Unit,
-    onCompleteTestPayment: (String, String, String) -> Unit,
-    onDismissGateway: () -> Unit,
+    onRefreshLibrary: () -> Unit = {},
     onReadNow: (LibraryBookEntity) -> Unit,
     onSubmitReview: (bookId: String, rating: Int, title: String, body: String) -> Unit = { _, _, _, _ -> }
 ) {
@@ -1335,13 +1319,8 @@ fun BookDetailsScreen(
         return
     }
 
-    var showCheckoutSheet by remember { mutableStateOf(false) }
-    var couponCode by remember { mutableStateOf("") }
-    var selectedMethod by remember { mutableStateOf("UPI") }
+    var syncRequested by remember { mutableStateOf(false) }
     val author = book.authors.joinToString { it.name }.ifBlank { "Dr. Siva Kumar" }
-    val baseInr = (book.discountPriceMinor ?: book.priceMinor) / 100
-    val payableMinor = catalogState.activeQuote?.grandTotalMinor ?: (book.discountPriceMinor ?: book.priceMinor)
-    val payableInr = payableMinor / 100
 
     Column(
         modifier = Modifier
@@ -1389,24 +1368,6 @@ fun BookDetailsScreen(
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            "₹$baseInr",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (book.discountPriceMinor != null && book.discountPriceMinor < book.priceMinor) {
-                            Text(
-                                "₹${book.priceMinor / 100}",
-                                style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(8.dp)
@@ -1455,30 +1416,47 @@ fun BookDetailsScreen(
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF15803D))
                     Column {
                         Text(
-                            if (catalogState.gatewayOutcome?.unlocked == true) {
-                                "Payment Captured • Order ${catalogState.gatewayOutcome.orderNumber}"
-                            } else {
-                                "In your JSS Library"
-                            },
+                            "Unlocked in Your JSS Library",
                             color = Color(0xFF15803D),
                             fontWeight = FontWeight.SemiBold
                         )
-                        catalogState.gatewayOutcome?.paymentId?.let { pid ->
-                            Text("Receipt ID: $pid", style = MaterialTheme.typography.labelSmall, color = Color(0xFF15803D))
-                        }
+                        Text(
+                            "Ready for full-screen study and bookmarks.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF15803D)
+                        )
                     }
                 }
             }
-        }
-
-        if (catalogState.purchaseError != null) {
-            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)) {
-                Text(
-                    catalogState.purchaseError,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().padding(12.dp)
-                )
+        } else {
+            val registeredLabel = authEmail.ifBlank { "your registered email" }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Reader Account Library",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        "This edition is not yet in your active library. Any editions unlocked under $registeredLabel with Knowledge of Quantum Medicine appear here automatically after syncing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp
+                    )
+                    if (syncRequested) {
+                        Text(
+                            "Library sync requested. Pull again in a moment if you just updated your account.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
         }
 
@@ -1495,15 +1473,17 @@ fun BookDetailsScreen(
                 }
             } else {
                 Button(
-                    onClick = { showCheckoutSheet = true },
-                    enabled = !catalogState.isPurchasing,
-                    colors = ButtonDefaults.buttonColors(containerColor = KqmDeepRed, contentColor = Color.White),
+                    onClick = {
+                        syncRequested = true
+                        onRefreshLibrary()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = KqmDeepNavy, contentColor = Color.White),
                     modifier = Modifier.weight(1f).height(52.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(Icons.Default.ShoppingBag, contentDescription = null)
+                    Icon(Icons.Default.Refresh, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (catalogState.isPurchasing) "Processing..." else "Buy Book • ₹$payableInr", fontWeight = FontWeight.Bold)
+                    Text("Sync My Library", fontWeight = FontWeight.Bold)
                 }
             }
             OutlinedButton(
@@ -1769,7 +1749,7 @@ fun BookDetailsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "Verified Buyer Reviews Only: Purchase and open this book in your JSS Library to rate and write a review.",
+                    "Verified Reader Reviews Only: Open this book in your JSS Library to rate and write a review.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
@@ -1877,128 +1857,6 @@ fun BookDetailsScreen(
             }
         }
     }
-
-    if (showCheckoutSheet) {
-        ModalBottomSheet(onDismissRequest = {
-            showCheckoutSheet = false
-            onDismissGateway()
-        }) {
-            val pending = catalogState.pendingOrder
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (pending == null) {
-                    Text("Order Summary", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(book.title, fontWeight = FontWeight.SemiBold)
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = couponCode,
-                            onValueChange = { couponCode = it.uppercase() },
-                            label = { Text("Coupon Code") },
-                            placeholder = { Text("QUANTUM10") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedButton(onClick = { onApplyCoupon(book.id, couponCode) }) {
-                            Text("Apply")
-                        }
-                    }
-                    AssistChip(
-                        onClick = {
-                            couponCode = "QUANTUM10"
-                            onApplyCoupon(book.id, "QUANTUM10")
-                        },
-                        label = { Text("Apply Test Coupon: QUANTUM10 (10% Off)") }
-                    )
-                    if (catalogState.couponMessage != null) {
-                        Text(catalogState.couponMessage, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Payable Total", fontWeight = FontWeight.Medium)
-                        Text("₹$payableInr INR", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Button(
-                        onClick = { onStartGatewayOrder(book.id, couponCode) },
-                        enabled = !catalogState.isPurchasing,
-                        colors = ButtonDefaults.buttonColors(containerColor = KqmDeepRed, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(if (catalogState.isPurchasing) "Opening Gateway..." else "Proceed to Test Payment Gateway")
-                    }
-                } else {
-                    Surface(color = Color(0xFF0E1F3B), shape = RoundedCornerShape(14.dp)) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("TEST PAYMENT GATEWAY • SANDBOX", color = KqmRichGold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text("Order ${pending.orderNumber}", color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("Amount: ₹${pending.amountMinor / 100} ${pending.currency}", color = Color(0xFFD5DCE8), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-
-                    Text("Select Test Payment Method", fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("UPI", "CARD", "NETBANKING").forEach { method ->
-                            FilterChip(
-                                selected = selectedMethod == method,
-                                onClick = { selectedMethod = method },
-                                label = { Text(method) }
-                            )
-                        }
-                    }
-                    Text(
-                        when (selectedMethod) {
-                            "UPI" -> "UPI ID: demo@okaxis (Instant Test Capture)"
-                            "CARD" -> "Test Visa •••• 4242 | Exp 12/29 | CVV 123"
-                            else -> "NetBanking: KQM Sandbox Bank"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    if (catalogState.purchaseError != null) {
-                        Text(catalogState.purchaseError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-
-                    Button(
-                        onClick = {
-                            onCompleteTestPayment(pending.orderId, selectedMethod, "SUCCESS")
-                            showCheckoutSheet = false
-                        },
-                        enabled = !catalogState.isPurchasing,
-                        colors = ButtonDefaults.buttonColors(containerColor = KqmDeepRed, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(if (catalogState.isPurchasing) "Authorizing..." else "Pay ₹${pending.amountMinor / 100} (Test Success)")
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                onCompleteTestPayment(pending.orderId, selectedMethod, "FAILED")
-                                showCheckoutSheet = false
-                            },
-                            enabled = !catalogState.isPurchasing,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Simulate Failed")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onCompleteTestPayment(pending.orderId, selectedMethod, "CANCELLED")
-                                showCheckoutSheet = false
-                            },
-                            enabled = !catalogState.isPurchasing,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Cancel")
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-    }
 }
 
 @Composable
@@ -2065,7 +1923,7 @@ fun WishlistScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Tap the heart icon on any Knowledge of Quantum Medicine book to save it for later reading or purchase.",
+                        "Tap the heart icon on any Knowledge of Quantum Medicine book to save it for reading later.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -2138,18 +1996,11 @@ fun WishlistScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        "₹${effectiveMinor / 100}",
+                                        "${book.format ?: "Digital"} • ${book.pageCount ?: 1} pages",
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleSmall
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelMedium
                                     )
-                                    if (book.discountPriceMinor != null && book.discountPriceMinor < book.priceMinor) {
-                                        Text(
-                                            "₹${book.priceMinor / 100}",
-                                            style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
                                     Spacer(Modifier.weight(1f))
                                     Text(
                                         "Open Book →",

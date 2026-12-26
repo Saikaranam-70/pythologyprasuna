@@ -85,9 +85,17 @@ data class BookDto(
     val isBestseller: Boolean = false,
     val isNewRelease: Boolean = false,
     val format: String? = "EPUB",
+    val googlePlayProductId: String? = null,
     val descriptionHtml: String? = null,
     val highlights: List<String> = emptyList()
-)
+) {
+    fun resolvedPlaySku(): String {
+        val explicit = googlePlayProductId?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        if (explicit != null) return explicit
+        val sanitized = slug.lowercase().replace(Regex("[^a-z0-9_.]+"), "_").trim('_')
+        return "kqm_book_$sanitized".take(80)
+    }
+}
 
 data class PagedBooksDto(
     val items: List<BookDto> = emptyList(),
@@ -225,4 +233,23 @@ data class NotificationItemDto(
 data class NotificationFeedDto(
     val unreadCount: Long = 0L,
     val items: List<NotificationItemDto> = emptyList()
+)
+
+data class GooglePlayVerifyRequestDto(
+    val bookId: String,
+    val productId: String,
+    val purchaseToken: String,
+    val playOrderId: String? = null,
+    val packageName: String? = null
+)
+
+data class GooglePlayVerifyResultDto(
+    val orderId: String? = null,
+    val orderNumber: String? = null,
+    val bookId: String = "",
+    val productId: String = "",
+    val unlocked: Boolean = false,
+    val pending: Boolean = false,
+    val acknowledged: Boolean = false,
+    val message: String = ""
 )

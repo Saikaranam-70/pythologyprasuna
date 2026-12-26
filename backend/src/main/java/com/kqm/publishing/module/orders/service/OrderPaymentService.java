@@ -8,11 +8,14 @@ import com.kqm.publishing.common.security.HmacUtil;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.*;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
 import com.kqm.publishing.module.audit.service.AuditService;
+import com.kqm.publishing.module.books.service.BookCatalogService;
 import com.kqm.publishing.module.entitlements.service.EntitlementService;
 import com.kqm.publishing.module.notifications.service.NotificationService;
+import com.kqm.publishing.module.payments.service.GooglePlayVerifierService;
 import com.razorpay.Order;
 import com.razorpay.RazorpayClient;
 import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -31,6 +34,7 @@ public class OrderPaymentService {
     private final AuditService auditService;
     private final AppProperties properties;
     private final ObjectMapper objectMapper;
+    private final GooglePlayVerifierService googlePlayVerifier;
 
     public record QuoteSummary(
         long subtotalMinor,
@@ -50,6 +54,64 @@ public class OrderPaymentService {
         String razorpayKeyId
     ) {}
 
+    public record GooglePlayPurchaseResult(
+        String orderId,
+        String orderNumber,
+        String bookId,
+        String productId,
+        boolean unlocked,
+        boolean pending,
+        boolean acknowledged,
+        String message
+    ) {}
+
+    public record WebsiteOrderResult(
+        String orderId,
+        String orderNumber,
+        String razorpayOrderId,
+        long amountMinor,
+        String currency,
+        String razorpayKeyId,
+        String customerEmail,
+        String bookTitlesSummary
+    ) {}
+
+    public record WebsitePaymentVerifyResult(
+        boolean confirmed,
+        String orderNumber,
+        String customerEmail,
+        List<String> unlockedBookTitles
+    ) {}
+
+    @Autowired
+    public OrderPaymentService(
+        BookMongoRepository bookRepo,
+        CouponMongoRepository couponRepo,
+        OrderMongoRepository orderRepo,
+        PaymentMongoRepository paymentRepo,
+        PaymentWebhookEventMongoRepository webhookRepo,
+        UserMongoRepository userRepo,
+        EntitlementService entitlementService,
+        NotificationService notificationService,
+        AuditService auditService,
+        AppProperties properties,
+        ObjectMapper objectMapper,
+        GooglePlayVerifierService googlePlayVerifier
+    ) {
+        this.bookRepo = bookRepo;
+        this.couponRepo = couponRepo;
+        this.orderRepo = orderRepo;
+        this.paymentRepo = paymentRepo;
+        this.webhookRepo = webhookRepo;
+        this.userRepo = userRepo;
+        this.entitlementService = entitlementService;
+        this.notificationService = notificationService;
+        this.auditService = auditService;
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+        this.googlePlayVerifier = googlePlayVerifier;
+    }
+
     public OrderPaymentService(
         BookMongoRepository bookRepo,
         CouponMongoRepository couponRepo,
@@ -63,17 +125,11 @@ public class OrderPaymentService {
         AppProperties properties,
         ObjectMapper objectMapper
     ) {
-        this.bookRepo = bookRepo;
-        this.couponRepo = couponRepo;
-        this.orderRepo = orderRepo;
-        this.paymentRepo = paymentRepo;
-        this.webhookRepo = webhookRepo;
-        this.userRepo = userRepo;
-        this.entitlementService = entitlementService;
-        this.notificationService = notificationService;
-        this.auditService = auditService;
-        this.properties = properties;
-        this.objectMapper = objectMapper;
+        this(
+            bookRepo, couponRepo, orderRepo, paymentRepo, webhookRepo, userRepo,
+            entitlementService, notificationService, auditService, properties, objectMapper,
+            new GooglePlayVerifierService(properties, objectMapper)
+        );
     }
 
     public QuoteSummary calculateQuote(List<String> bookIds, String couponCode) {
@@ -250,6 +306,183 @@ public class OrderPaymentService {
         return Map.of("orderNumber", order.getOrderNumber(), "bookId", bookId, "unlocked", true);
     }
 
+    public GooglePlayPurchaseResult verifyGooglePlayPurchase(
+        String userId,
+        String bookId,
+        String productId,
+        String purchaseToken,
+        String playOrderId,
+        String packageName
+    ) {
+        if (purchaseToken == null || purchaseToken.isBlank()) {
+            throw AppException.badRequest("MISSING_PURCHASE_TOKEN", "Google Play purchase token is required.");
+        }
+        String normalizedToken = purchaseToken.trim();
+        String tokenKey = "gplay:" + HmacUtil.sha256Hex(normalizedToken);
+
+        var existingPaymentOpt = paymentRepo.findByIdempotencyKey(tokenKey);
+        if (existingPaymentOpt.isPresent()) {
+            PaymentDoc existing = existingPaymentOpt.get();
+            if (!userId.equals(existing.getUserId())) {
+                throw AppException.conflict(
+                    "PURCHASE_TOKEN_IN_USE",
+                    "This Google Play purchase is already associated with another JSS account."
+                );
+            }
+            if ("CAPTURED".equals(existing.getStatus())) {
+                OrderDoc existingOrder = orderRepo.findById(existing.getOrderId()).orElse(null);
+                if (existingOrder != null) {
+                    entitlementService.grantForPaidOrder(existingOrder, "GOOGLE_PLAY_BILLING");
+                    return new GooglePlayPurchaseResult(
+                        existingOrder.getId(), existingOrder.getOrderNumber(), bookId, productId,
+                        true, false, true, "Book entitlement restored from your Google Play purchase."
+                    );
+                }
+            }
+        }
+
+        BookDoc book = bookRepo.findById(bookId)
+            .filter(b -> "PUBLISHED".equals(b.getStatus()))
+            .orElseThrow(() -> AppException.notFound("BOOK_NOT_FOUND", "Published book not found."));
+
+        String expectedSku = BookCatalogService.resolvePlayProductId(book);
+        if (productId == null || !expectedSku.equalsIgnoreCase(productId.trim())) {
+            throw AppException.badRequest(
+                "PRODUCT_SKU_MISMATCH",
+                "Google Play product ID does not match the selected edition."
+            );
+        }
+
+        var verification = googlePlayVerifier.verifyAndAcknowledge(packageName, expectedSku, normalizedToken, playOrderId);
+        if (verification.pending()) {
+            return new GooglePlayPurchaseResult(
+                null, null, bookId, expectedSku, false, true, false, verification.message()
+            );
+        }
+
+        QuoteSummary quote = calculateQuote(List.of(bookId), null);
+        OrderDoc order = new OrderDoc();
+        order.setUserId(userId);
+        order.setOrderNumber("KQM-GP-" + (System.currentTimeMillis() % 10_000_000));
+        order.setItems(quote.items());
+        order.setSubtotalMinor(quote.subtotalMinor());
+        order.setDiscountTotalMinor(quote.discountTotalMinor());
+        order.setTaxTotalMinor(quote.taxTotalMinor());
+        order.setGrandTotalMinor(quote.grandTotalMinor());
+        order.setCurrency(quote.currency());
+        order.setBillingAddress(Map.of("channel", "GOOGLE_PLAY_BILLING", "productId", expectedSku));
+        order.setStatus("PAID");
+        order.setInvoiceNumber("INV-" + order.getOrderNumber());
+        orderRepo.save(order);
+
+        PaymentDoc payment = new PaymentDoc();
+        payment.setOrderId(order.getId());
+        payment.setUserId(userId);
+        payment.setGateway("GOOGLE_PLAY");
+        payment.setRazorpayOrderId(verification.orderId() != null && !verification.orderId().isBlank() ? verification.orderId() : "gp_" + order.getId());
+        payment.setRazorpayPaymentId("gp_tok_" + HmacUtil.sha256Hex(normalizedToken).substring(0, 16));
+        payment.setAmountMinor(order.getGrandTotalMinor());
+        payment.setCurrency(order.getCurrency());
+        payment.setRazorpaySignatureVerified(true);
+        payment.setStatus("CAPTURED");
+        payment.setIdempotencyKey(tokenKey);
+        payment.setReconciledAt(Instant.now());
+        paymentRepo.save(payment);
+
+        entitlementService.grantForPaidOrder(order, "GOOGLE_PLAY_BILLING");
+        auditService.record(
+            "USER", userId, "", "GOOGLE_PLAY_PURCHASE_VERIFIED", "ORDER", order.getId(),
+            "Unlocked " + book.getTitle() + " via Play SKU " + expectedSku
+        );
+        notificationService.recordInAppNotification(
+            userId,
+            "PURCHASE_CONFIRMED",
+            "Book Unlocked: " + book.getTitle(),
+            "Order " + order.getOrderNumber() + " via Google Play is confirmed. Start reading in My Library.",
+            Map.of("actionRoute", "library", "orderNumber", order.getOrderNumber())
+        );
+
+        return new GooglePlayPurchaseResult(
+            order.getId(), order.getOrderNumber(), bookId, expectedSku,
+            true, false, verification.acknowledged(), verification.message()
+        );
+    }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(OrderPaymentService.class);
+
+    public WebsiteOrderResult createWebsiteRazorpayOrder(
+        String rawEmail,
+        String fullName,
+        String phone,
+        List<String> bookIds,
+        String couponCode,
+        String idempotencyKey
+    ) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        if (!email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw AppException.badRequest("INVALID_EMAIL", "Please enter a valid email address for book delivery.");
+        }
+        UserDoc buyer = userRepo.findByEmailIgnoreCase(email).orElseGet(() -> {
+            UserDoc created = new UserDoc();
+            created.setEmail(email);
+            return userRepo.save(created);
+        });
+        if ("SUSPENDED".equals(buyer.getStatus()) || "DELETED".equals(buyer.getStatus())) {
+            throw AppException.forbidden("ACCOUNT_SUSPENDED", "This email account is currently suspended.");
+        }
+
+        Map<String, String> billing = new HashMap<>();
+        billing.put("channel", "WEBSITE_RAZORPAY");
+        billing.put("email", email);
+        if (fullName != null && !fullName.isBlank()) billing.put("fullName", fullName.trim());
+        if (phone != null && !phone.isBlank()) billing.put("phone", phone.trim());
+
+        String effectiveIdemKey = (idempotencyKey != null && !idempotencyKey.isBlank())
+            ? idempotencyKey
+            : "web-" + UUID.randomUUID();
+        CreateOrderResult created = createOrderWithRazorpay(buyer.getId(), bookIds, couponCode, billing, effectiveIdemKey);
+        OrderDoc order = orderRepo.findById(created.orderId()).orElse(null);
+        String summary = (order != null && order.getItems() != null)
+            ? order.getItems().stream().map(OrderDoc.OrderLineItem::titleSnapshot).reduce((a, b) -> a + ", " + b).orElse("Digital Editions")
+            : "Knowledge of Quantum Medicine Editions";
+
+        return new WebsiteOrderResult(
+            created.orderId(),
+            created.orderNumber(),
+            created.razorpayOrderId(),
+            created.amountMinor(),
+            created.currency(),
+            created.razorpayKeyId(),
+            email,
+            summary
+        );
+    }
+
+    public WebsitePaymentVerifyResult verifyWebsiteRazorpayPayment(
+        String rawEmail,
+        String orderId,
+        String razorpayOrderId,
+        String razorpayPaymentId,
+        String razorpaySignature
+    ) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        OrderDoc order = orderRepo.findById(orderId)
+            .orElseThrow(() -> AppException.notFound("ORDER_NOT_FOUND", "Order not found."));
+        UserDoc buyer = userRepo.findById(order.getUserId())
+            .orElseThrow(() -> AppException.notFound("USER_NOT_FOUND", "Customer account not found."));
+        if (!buyer.getEmail().equalsIgnoreCase(email)) {
+            throw AppException.forbidden("EMAIL_MISMATCH", "Order email does not match verification email.");
+        }
+
+        boolean confirmed = verifyRazorpayPayment(
+            buyer.getId(), orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature
+        );
+        List<String> titles = order.getItems() != null
+            ? order.getItems().stream().map(OrderDoc.OrderLineItem::titleSnapshot).toList()
+            : List.of();
+        return new WebsitePaymentVerifyResult(confirmed, order.getOrderNumber(), buyer.getEmail(), titles);
+    }
+
     public CreateOrderResult createOrderWithRazorpay(
         String userId,
         List<String> bookIds,
@@ -325,8 +558,12 @@ public class OrderPaymentService {
         PaymentDoc payment = paymentRepo.findByRazorpayOrderId(razorpayOrderId)
             .orElseThrow(() -> AppException.notFound("PAYMENT_NOT_FOUND", "Payment record not found."));
 
+        String secret = properties.razorpay().keySecret();
+        if (secret == null || secret.isBlank()) {
+            throw AppException.badRequest("RAZORPAY_NOT_CONFIGURED", "Razorpay secret credential is not configured on the server.");
+        }
         String payload = razorpayOrderId + "|" + razorpayPaymentId;
-        boolean valid = HmacUtil.verifyHmacSha256Hex(payload, properties.razorpay().keySecret(), razorpaySignature);
+        boolean valid = HmacUtil.verifyHmacSha256Hex(payload, secret, razorpaySignature);
         if (!valid) {
             payment.setStatus("FAILED");
             payment.setFailureReason("HMAC signature mismatch");
@@ -476,6 +713,9 @@ public class OrderPaymentService {
             return "order_dev_" + order.getId().substring(0, 12);
         }
         try {
+            if (order.getGrandTotalMinor() < 100) {
+                throw AppException.badRequest("AMOUNT_TOO_LOW", "Order total must be at least ₹1.00 for Razorpay checkout.");
+            }
             RazorpayClient client = new RazorpayClient(keyId, keySecret);
             JSONObject options = new JSONObject();
             options.put("amount", order.getGrandTotalMinor());
@@ -483,8 +723,11 @@ public class OrderPaymentService {
             options.put("receipt", order.getOrderNumber());
             Order rzpOrder = client.orders.create(options);
             return rzpOrder.get("id");
+        } catch (AppException ex) {
+            throw ex;
         } catch (Exception ex) {
-            throw AppException.badRequest("RAZORPAY_ORDER_FAILED", "Failed to initialize Razorpay order.");
+            log.error("Razorpay order initialization failed for order {}: {}", order.getOrderNumber(), ex.getMessage());
+            throw AppException.badRequest("RAZORPAY_ORDER_FAILED", "Failed to initialize Razorpay order: " + ex.getMessage());
         }
     }
 }

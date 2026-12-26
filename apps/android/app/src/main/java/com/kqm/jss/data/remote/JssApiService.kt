@@ -82,6 +82,11 @@ interface JssApiService {
         @Body body: CompleteTestPaymentRequestDto
     ): ApiEnvelope<TestGatewayOutcomeDto>
 
+    @POST("payments/google-play/verify")
+    suspend fun verifyGooglePlayPurchase(
+        @Body body: GooglePlayVerifyRequestDto
+    ): ApiEnvelope<GooglePlayVerifyResultDto>
+
     @GET("reviews/book/{bookId}")
     suspend fun getBookReviews(@Path("bookId") bookId: String): ApiEnvelope<List<ReviewDto>>
 

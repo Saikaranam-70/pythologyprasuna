@@ -233,6 +233,31 @@ class JssRepository @Inject constructor(
         res.data
     }.recoverCatching { ex -> error(friendlyError(ex)) }
 
+    suspend fun verifyGooglePlayPurchase(
+        bookId: String,
+        productId: String,
+        purchaseToken: String,
+        playOrderId: String?,
+        packageName: String
+    ): Result<GooglePlayVerifyResultDto> = runCatching {
+        val res = api.verifyGooglePlayPurchase(
+            GooglePlayVerifyRequestDto(
+                bookId = bookId,
+                productId = productId,
+                purchaseToken = purchaseToken,
+                playOrderId = playOrderId,
+                packageName = packageName
+            )
+        )
+        if (!res.success || res.data == null) {
+            error(res.error?.message ?: "Unable to verify Google Play purchase")
+        }
+        if (res.data.unlocked) {
+            refreshLibrary()
+        }
+        res.data
+    }.recoverCatching { ex -> error(friendlyError(ex)) }
+
     suspend fun purchaseBookInApp(bookId: String): Result<MobilePurchaseResultDto> = runCatching {
         val res = api.purchaseBookInApp(UUID.randomUUID().toString(), mapOf("bookId" to bookId))
         if (!res.success || res.data == null || !res.data.unlocked) {

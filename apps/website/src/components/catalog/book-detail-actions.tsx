@@ -2,39 +2,97 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Smartphone, Eye, X, ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Eye,
+  Lock,
+  ShoppingBag,
+  Smartphone,
+  X,
+} from "lucide-react";
 import type { Book } from "@/lib/types/publishing";
 import { Button } from "@/components/ui/button";
+import { useCart } from "@/components/providers/cart-provider";
+import { formatPriceMinor } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
 
 export function BookDetailActions({ book }: { book: Book }) {
   const [previewOpen, setPreviewOpen] = useState(false);
+  const { addItem, isInCart, setDrawerOpen } = useCart();
+
+  const effectivePrice = book.discountPriceMinor ?? book.priceMinor;
+  const authorName = book.authors.map((a) => a.name).join(", ") || BRAND.doctor.name;
+  const inCart = isInCart(book.id);
+
+  const handleAddToCart = () => {
+    if (inCart) {
+      setDrawerOpen(true);
+      return;
+    }
+    addItem({
+      bookId: book.id,
+      slug: book.slug,
+      title: book.title,
+      authorName,
+      coverUrl: book.coverUrl,
+      priceMinor: book.priceMinor,
+      discountPriceMinor: book.discountPriceMinor,
+      currency: book.currency || "INR",
+    });
+  };
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-gold/40 bg-navy-elevated/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white">
+    <div className="space-y-4">
+      {/* Primary Purchase & Cart Actions */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href={`/checkout?book=${encodeURIComponent(book.slug)}`} className="flex-1 min-w-[200px]">
+          <Button variant="primary" size="lg" className="w-full">
+            <span>Buy Now &bull; {formatPriceMinor(effectivePrice, book.currency || "INR")}</span>
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </Link>
+
+        <Button
+          type="button"
+          variant={inCart ? "gold" : "outline"}
+          size="lg"
+          onClick={handleAddToCart}
+          className="min-w-[160px]"
+        >
+          {inCart ? (
+            <>
+              <Check className="h-4 w-4" /> View in Cart
+            </>
+          ) : (
+            <>
+              <ShoppingBag className="h-4 w-4" /> Add to Cart
+            </>
+          )}
+        </Button>
+
+        {book.previewEnabled && (
+          <Button variant="outline" size="lg" onClick={() => setPreviewOpen(true)}>
+            <Eye className="h-4 w-4" /> Read Excerpt
+          </Button>
+        )}
+      </div>
+
+      {/* Clear Email-to-JSS Sync Notice */}
+      <div className="rounded-xl border border-gold/40 bg-navy-elevated/95 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white">
         <div className="space-y-1">
-          <p className="font-serif text-base font-bold text-white flex items-center gap-2">
-            <Smartphone className="h-4 w-4 text-gold-soft" />
-            Available Exclusively on the {BRAND.mobileAppName} App
+          <p className="font-serif text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <Smartphone className="h-4 w-4 text-gold-soft shrink-0" />
+            Instant Sync to Your {BRAND.mobileAppName} Mobile Reader
           </p>
           <p className="text-xs leading-relaxed text-[#C9D2E0]">
-            Purchase this edition and read securely inside the {BRAND.mobileAppName} mobile app on Android &amp; iOS.
+            Pay securely via Razorpay using your email address. After payment, log in to the{" "}
+            <strong className="text-white">{BRAND.mobileAppName}</strong> Android/iOS app with that same email to unlock and read immediately.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5 shrink-0">
-          <Link href="/#jss-app">
-            <Button variant="gold" size="md">
-              <Smartphone className="h-4 w-4" /> Open in {BRAND.mobileAppName}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </Link>
-          {book.previewEnabled && (
-            <Button variant="outlineDark" size="md" onClick={() => setPreviewOpen(true)}>
-              <Eye className="h-4 w-4" /> Read Excerpt
-            </Button>
-          )}
-        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 text-[11px] font-semibold text-gold-soft shrink-0 self-start sm:self-center">
+          <Lock className="h-3.5 w-3.5" /> Razorpay Secured
+        </span>
       </div>
 
       {previewOpen && (

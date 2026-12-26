@@ -71,6 +71,10 @@ app:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  google-play:
+    package-name: ${GOOGLE_PLAY_PACKAGE_NAME:com.kqm.jss}
+    service-account-json: ${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:}
+    allow-test-tokens: ${GOOGLE_PLAY_ALLOW_TEST_TOKENS:false}
   storage:
     provider: ${STORAGE_PROVIDER:minio}
     endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
