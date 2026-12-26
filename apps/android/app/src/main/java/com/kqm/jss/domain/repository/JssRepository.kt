@@ -113,7 +113,7 @@ class JssRepository @Inject constructor(
                 if (!parsed.isNullOrBlank()) return parsed
             }
             if (ex.code() == 401) {
-                return "Session expired. Please sign out (Profile -> Settings) and sign in again with 7095835048."
+                return "Session expired. Please sign out (Profile -> Settings) and sign in again with your registered email."
             }
             if (ex.code() == 429) {
                 return "Too many requests right now. Please wait 30 seconds and try again."
@@ -206,68 +206,6 @@ class JssRepository @Inject constructor(
         }
         res.data
     }.recoverCatching { ex -> error(friendlyError(ex)) }
-
-    suspend fun createPendingOrder(bookId: String, couponCode: String?): Result<CreateOrderResultDto> = runCatching {
-        val res = api.createOrder(
-            UUID.randomUUID().toString(),
-            CreateOrderRequestDto(listOf(bookId), couponCode?.takeIf { it.isNotBlank() })
-        )
-        if (!res.success || res.data == null) {
-            error(res.error?.message ?: "Unable to create order")
-        }
-        res.data
-    }.recoverCatching { ex -> error(friendlyError(ex)) }
-
-    suspend fun completeTestGatewayPayment(
-        orderId: String,
-        paymentMethod: String,
-        outcome: String
-    ): Result<TestGatewayOutcomeDto> = runCatching {
-        val res = api.completeTestGatewayPayment(CompleteTestPaymentRequestDto(orderId, paymentMethod, outcome))
-        if (!res.success || res.data == null) {
-            error(res.error?.message ?: "Gateway transaction failed")
-        }
-        if (res.data.unlocked) {
-            refreshLibrary()
-        }
-        res.data
-    }.recoverCatching { ex -> error(friendlyError(ex)) }
-
-    suspend fun verifyGooglePlayPurchase(
-        bookId: String,
-        productId: String,
-        purchaseToken: String,
-        playOrderId: String?,
-        packageName: String
-    ): Result<GooglePlayVerifyResultDto> = runCatching {
-        val res = api.verifyGooglePlayPurchase(
-            GooglePlayVerifyRequestDto(
-                bookId = bookId,
-                productId = productId,
-                purchaseToken = purchaseToken,
-                playOrderId = playOrderId,
-                packageName = packageName
-            )
-        )
-        if (!res.success || res.data == null) {
-            error(res.error?.message ?: "Unable to verify Google Play purchase")
-        }
-        if (res.data.unlocked) {
-            refreshLibrary()
-        }
-        res.data
-    }.recoverCatching { ex -> error(friendlyError(ex)) }
-
-    suspend fun purchaseBookInApp(bookId: String): Result<MobilePurchaseResultDto> = runCatching {
-        val res = api.purchaseBookInApp(UUID.randomUUID().toString(), mapOf("bookId" to bookId))
-        if (!res.success || res.data == null || !res.data.unlocked) {
-            error(res.error?.message ?: "Purchase could not be completed")
-        }
-        refreshLibrary()
-        res.data
-    }.recoverCatching { ex ->
-        error(friendlyError(ex))
-    }
 
     suspend fun refreshLibrary(): List<LibraryBookEntity> {
         val remote = runCatching { api.getMyLibrary().data ?: emptyList() }.getOrDefault(emptyList())

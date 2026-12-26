@@ -92,14 +92,9 @@ public class AuthService {
     }
 
     private String normalizeCustomerIdentifier(String rawInput) {
-        String trimmed = rawInput == null ? "" : rawInput.trim();
-        String digitsOnly = trimmed.replaceAll("[\\s\\-+()]", "");
-        if (digitsOnly.matches("\\d{10,15}")) {
-            return digitsOnly + "@jss.demo";
-        }
-        String lower = trimmed.toLowerCase();
+        String lower = rawInput == null ? "" : rawInput.trim().toLowerCase();
         if (!lower.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-            throw AppException.badRequest("INVALID_IDENTIFIER", "Enter a valid email address or 10-digit mobile number.");
+            throw AppException.badRequest("INVALID_EMAIL", "Please enter a valid email address.");
         }
         return lower;
     }
@@ -120,7 +115,7 @@ public class AuthService {
         }
 
         String code = otpStore.createOtp(email);
-        notificationService.sendEmail(
+        notificationService.sendEmailSync(
             user.getId(),
             email,
             "LOGIN_OTP",
@@ -152,11 +147,7 @@ public class AuthService {
             isNewProfile = true;
             profile = new UserProfileDoc();
             profile.setUserId(user.getId());
-            if (email.endsWith("@jss.demo")) {
-                profile.setPhone(email.substring(0, email.indexOf('@')));
-            } else {
-                profile.setContactEmail(email);
-            }
+            profile.setContactEmail(email);
             profileRepo.save(profile);
         }
         boolean profileCompleted = profile.isProfileCompleted()

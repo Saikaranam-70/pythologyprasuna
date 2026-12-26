@@ -71,19 +71,6 @@ public class OrderController {
         return ApiResponse.ok(orderPaymentService.calculateQuote(req.bookIds(), req.couponCode()));
     }
 
-    @PostMapping("/mobile-demo-purchase")
-    public ApiResponse<Map<String, Object>> mobileDemoPurchase(
-        @AuthenticationPrincipal AuthenticatedPrincipal principal,
-        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-        @Valid @RequestBody Map<String, String> req
-    ) {
-        String bookId = req.get("bookId");
-        if (bookId == null || bookId.isBlank()) {
-            throw AppException.badRequest("INVALID_BOOK", "bookId is required.");
-        }
-        return ApiResponse.ok(orderPaymentService.completeInAppTestPurchase(principal.userId(), bookId, idempotencyKey));
-    }
-
     @PostMapping
     public ApiResponse<OrderPaymentService.CreateOrderResult> create(
         @AuthenticationPrincipal AuthenticatedPrincipal principal,

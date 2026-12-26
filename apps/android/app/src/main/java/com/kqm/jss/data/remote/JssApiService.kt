@@ -62,30 +62,8 @@ interface JssApiService {
     @DELETE("users/me/wishlist/{bookId}")
     suspend fun removeWishlist(@Path("bookId") bookId: String): ApiEnvelope<Map<String, Boolean>>
 
-    @POST("orders/mobile-demo-purchase")
-    suspend fun purchaseBookInApp(
-        @Header("Idempotency-Key") idempotencyKey: String,
-        @Body body: Map<String, String>
-    ): ApiEnvelope<MobilePurchaseResultDto>
-
     @POST("orders/quote")
     suspend fun calculateOrderQuote(@Body body: QuoteRequestDto): ApiEnvelope<OrderQuoteDto>
-
-    @POST("orders")
-    suspend fun createOrder(
-        @Header("Idempotency-Key") idempotencyKey: String,
-        @Body body: CreateOrderRequestDto
-    ): ApiEnvelope<CreateOrderResultDto>
-
-    @POST("payments/test-gateway/complete")
-    suspend fun completeTestGatewayPayment(
-        @Body body: CompleteTestPaymentRequestDto
-    ): ApiEnvelope<TestGatewayOutcomeDto>
-
-    @POST("payments/google-play/verify")
-    suspend fun verifyGooglePlayPurchase(
-        @Body body: GooglePlayVerifyRequestDto
-    ): ApiEnvelope<GooglePlayVerifyResultDto>
 
     @GET("reviews/book/{bookId}")
     suspend fun getBookReviews(@Path("bookId") bookId: String): ApiEnvelope<List<ReviewDto>>

@@ -118,10 +118,9 @@ public class DevSampleDataSeeder implements CommandLineRunner {
             Map<String, String> categories = seedCategories();
             List<BookDoc> books = seedPdfBooks(authorId, categories);
             seedCoupon();
-            String demoUserId = seedDemoReader(books, sampleCustomerEmail, "7095835048");
-            seedVerifiedSampleReviews(books, demoUserId);
+            revokeLegacyDemoEntitlements();
             seedSampleAdmin();
-            log.info("DevSampleDataSeeder ready with {} books for demo user 7095835048.", books.size());
+            log.info("DevSampleDataSeeder ready with {} published books.", books.size());
         } catch (Exception ex) {
             log.warn("DevSampleDataSeeder encountered an error: {}", ex.getMessage());
         }
@@ -475,71 +474,14 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         }
     }
 
-    private String seedDemoReader(List<BookDoc> books, String emailRaw, String phoneNumber) {
-        String email = emailRaw.trim().toLowerCase();
-        UserDoc user = userRepo.findByEmailIgnoreCase(email).orElseGet(() -> {
-            UserDoc u = new UserDoc();
-            u.setEmail(email);
-            return userRepo.save(u);
-        });
-
-        UserProfileDoc profile = profileRepo.findByUserId(user.getId()).orElseGet(UserProfileDoc::new);
-        profile.setUserId(user.getId());
-        profile.setFullName("Demo Reader (" + phoneNumber + ")");
-        profile.setPhone(phoneNumber);
-        profile.setInstitutionOrRole("Pathology Resident");
-        profile.setCountry("India");
-        profile.setProfileCompleted(true);
-        profileRepo.save(profile);
-
-        if (books.size() >= 2) {
-            String orderNumber = "KQM-DEMO-" + phoneNumber;
-            String orderId = orderRepo.findByOrderNumber(orderNumber)
-                .map(OrderDoc::getId)
-                .orElseGet(() -> {
-                    OrderDoc o = new OrderDoc();
-                    o.setOrderNumber(orderNumber);
-                    o.setUserId(user.getId());
-                    o.setItems(List.of(
-                        new OrderDoc.OrderLineItem(books.get(0).getId(), books.get(0).getTitle(), 69900, 0, 0, 69900),
-                        new OrderDoc.OrderLineItem(books.get(1).getId(), books.get(1).getTitle(), 94900, 0, 0, 94900)
-                    ));
-                    o.setSubtotalMinor(164800);
-                    o.setGrandTotalMinor(164800);
-                    o.setCurrency("INR");
-                    o.setStatus("PAID");
-                    o.setInvoiceNumber("INV-DEMO-" + phoneNumber);
-                    return orderRepo.save(o).getId();
-                });
-
-            // Unlock first 2 books & record opening reading progress; leave books 3-6 unpurchased for QA testing
-            for (int i = 0; i < 2; i++) {
-                String bookId = books.get(i).getId();
-                if (entitlementRepo.findByUserIdAndBookIdAndStatus(user.getId(), bookId, "ACTIVE").isEmpty()) {
-                    EntitlementDoc ent = new EntitlementDoc();
-                    ent.setUserId(user.getId());
-                    ent.setBookId(bookId);
-                    ent.setSourceOrderId(orderId);
-                    ent.setSourceType("DEMO_READER_SEED");
-                    ent.setStatus("ACTIVE");
-                    ent.setGrantedAt(Instant.now());
-                    entitlementRepo.save(ent);
-                }
-                if (progressRepo.findByUserIdAndBookId(user.getId(), bookId).isEmpty()) {
-                    ReadingProgressDoc prog = new ReadingProgressDoc();
-                    prog.setUserId(user.getId());
-                    prog.setBookId(bookId);
-                    prog.setCurrentPage(1);
-                    prog.setTotalPages(books.get(i).getPageCount() != null ? books.get(i).getPageCount() : 4);
-                    prog.setPercentComplete(25.0);
-                    prog.setCurrentLocation("page:1");
-                    prog.setTotalReadingSeconds(120);
-                    prog.setLastReadAt(Instant.now());
-                    progressRepo.save(prog);
-                }
-            }
+    private void revokeLegacyDemoEntitlements() {
+        List<EntitlementDoc> legacy = entitlementRepo.findAll().stream()
+            .filter(e -> "DEMO_READER_SEED".equals(e.getSourceType()) || "IN_APP_TEST_PURCHASE".equals(e.getSourceType()))
+            .toList();
+        if (!legacy.isEmpty()) {
+            entitlementRepo.deleteAll(legacy);
+            log.info("Removed {} legacy free demo entitlements so all books require purchase.", legacy.size());
         }
-        return user.getId();
     }
 
     private void seedVerifiedSampleReviews(List<BookDoc> books, String demoUserId) {

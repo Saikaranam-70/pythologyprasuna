@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Biotech
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Notifications
@@ -1433,25 +1434,36 @@ fun BookDetailsScreen(
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                border = BorderStroke(1.dp, KqmRichGold.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = KqmDeepRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            "Not Unlocked Yet",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
                     Text(
-                        "Reader Account Library",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        "This edition is not yet in your active library. Any editions unlocked under $registeredLabel with Knowledge of Quantum Medicine appear here automatically after syncing.",
+                        "Buy this book on our website (pathologyprasuna.com) with your email ($registeredLabel), then tap Sync My Library below to unlock and read it here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 18.sp
                     )
                     if (syncRequested) {
                         Text(
-                            "Library sync requested. Pull again in a moment if you just updated your account.",
+                            "Library synced with your account ($registeredLabel). If you just completed your website order, tap Sync My Library again in a moment.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )

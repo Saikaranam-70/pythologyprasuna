@@ -4,7 +4,6 @@ import com.kqm.publishing.common.config.AppProperties;
 import com.kqm.publishing.common.exception.AppException;
 import com.kqm.publishing.common.security.HmacUtil;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -20,9 +19,6 @@ public class OtpStoreService {
     private final StringRedisTemplate redis;
     private final AppProperties properties;
 
-    @Value("${app.security.dev-fixed-otp:}")
-    private String devFixedOtp = "";
-
     private record LocalOtp(String hash, int attempts, Instant expiresAt, Instant cooldownUntil) {}
     private final Map<String, LocalOtp> localStore = new ConcurrentHashMap<>();
 
@@ -36,15 +32,8 @@ public class OtpStoreService {
         String otpKey = "otp:code:" + normalizedEmail;
         String attemptsKey = "otp:attempts:" + normalizedEmail;
 
-        String code = (!properties.notifications().mailEnabled()
-            && devFixedOtp != null
-            && devFixedOtp.matches("\\d{6}"))
-            ? devFixedOtp
-            : String.format("%06d", RANDOM.nextInt(1_000_000));
-        boolean devTestingBypass = !properties.notifications().mailEnabled()
-            && devFixedOtp != null
-            && devFixedOtp.matches("\\d{6}");
-        long effectiveCooldown = devTestingBypass ? 0L : properties.security().otpCooldownSeconds();
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
+        long effectiveCooldown = properties.security().otpCooldownSeconds();
         String codeHash = HmacUtil.sha256Hex(normalizedEmail + ":" + code);
 
         if (redis != null) {

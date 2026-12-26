@@ -98,12 +98,10 @@ class AuthViewModel @Inject constructor(
 
     fun requestOtp() {
         if (_uiState.value.isLoading) return
-        val raw = _uiState.value.email.trim()
-        val digitsOnly = raw.filter(Char::isDigit)
-        val isValidPhone = digitsOnly.length in 10..15 && raw.replace(Regex("[\\s\\-+()]"), "").all(Char::isDigit)
-        val isValidEmail = raw.contains("@") && raw.contains(".")
-        if (!isValidEmail && !isValidPhone) {
-            _uiState.update { it.copy(errorMessage = "Enter a valid mobile number or email address.") }
+        val raw = _uiState.value.email.trim().lowercase()
+        val isValidEmail = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(raw)
+        if (!isValidEmail) {
+            _uiState.update { it.copy(errorMessage = "Please enter a valid email address.") }
             return
         }
         viewModelScope.launch {

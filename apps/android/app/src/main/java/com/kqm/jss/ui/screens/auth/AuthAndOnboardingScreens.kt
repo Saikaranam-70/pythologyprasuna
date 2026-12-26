@@ -238,12 +238,12 @@ fun EmailLoginScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        "Reader Verification",
+                        "Email Verification",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Enter your 10-digit mobile number or registered email address to receive a one-time passcode.",
+                        "Enter your email address to receive a single-use 6-digit verification code. Any books bought on pathologyprasuna.com with this email will sync to your library.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -251,18 +251,13 @@ fun EmailLoginScreen(
                     OutlinedTextField(
                         value = state.email,
                         onValueChange = onEmailChange,
-                        label = { Text("Mobile Number or Email") },
-                        placeholder = { Text("7095835048 or reader@example.com") },
-                        leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
+                        label = { Text("Email Address") },
+                        placeholder = { Text("you@example.com") },
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
-                    )
-
-                    AssistChip(
-                        onClick = { onEmailChange("7095835048") },
-                        label = { Text("Quick Fill Demo: 7095835048") }
                     )
 
                     if (state.errorMessage != null) {
@@ -450,9 +445,11 @@ fun OtpVerificationScreen(
                         }
                     )
 
-                    AssistChip(
-                        onClick = { onOtpChange("123456") },
-                        label = { Text("Use Testing OTP: 123456") }
+                    Text(
+                        "Check your email inbox (or spam/promotions folder) for the 6-digit code from Pathology Prasuna.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
 
                     if (state.errorMessage != null) {

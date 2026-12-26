@@ -280,7 +280,7 @@ fun ProfileScreen(
     onNavigate: (String) -> Unit,
     onLogout: () -> Unit = {}
 ) {
-    val displayIdentity = authState.email.ifBlank { "7095835048" }
+    val displayIdentity = authState.email.ifBlank { "Reader Account" }
     val primaryHeading = authState.fullName.ifBlank { displayIdentity }
     val subtitleMeta = buildString {
         if (authState.fullName.isNotBlank()) append(displayIdentity)
