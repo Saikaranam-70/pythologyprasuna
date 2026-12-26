@@ -27,7 +27,7 @@ public class TotpService {
     }
 
     public boolean verifyCode(String base64Secret, String code) {
-        if (base64Secret == null || code == null || !code.matches("\\d{6}")) {
+        if (base64Secret == null || base64Secret.isBlank() || code == null || !code.matches("\\d{6}")) {
             return false;
         }
         byte[] key = Base64.getDecoder().decode(base64Secret);

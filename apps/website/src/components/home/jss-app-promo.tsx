@@ -74,7 +74,7 @@ export function JssAppPromo() {
               <Download className="h-4 w-4" />
               {BRAND.androidApp.isPlayStoreLive
                 ? `Download ${BRAND.mobileAppName} on Google Play`
-                : `Download ${BRAND.mobileAppName} Android APK (${BRAND.androidApp.sizeLabel})`}
+                : `Download ${BRAND.mobileAppName} for Android`}
             </Button>
           </a>
           <Link href="/support">
@@ -91,7 +91,7 @@ export function JssAppPromo() {
 
         {!BRAND.androidApp.isPlayStoreLive && (
           <p className="text-[11px] leading-relaxed text-[#A7B8D4]">
-            Direct Android APK build for client &amp; reader access while the Google Play Store release is finalized. After downloading, open the APK file on Android and allow installs from your browser if prompted.
+            Android installation package ({BRAND.androidApp.sizeLabel}). Open after downloading to install on your phone.
           </p>
         )}
       </div>

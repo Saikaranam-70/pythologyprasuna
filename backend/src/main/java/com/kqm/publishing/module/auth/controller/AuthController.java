@@ -35,11 +35,15 @@ public class AuthController {
     public record RefreshRequest(@NotBlank String refreshToken) {
     }
 
-    public record AdminLoginRequest(@NotBlank @Email String email, @NotBlank String password) {
+    public record AdminOtpRequest(@NotBlank @Email String email) {
     }
 
-    public record AdminMfaRequest(@NotBlank String mfaChallengeToken,
-            @NotBlank @Pattern(regexp = "\\d{6}") String code) {
+    public record AdminOtpVerifyRequest(
+            @NotBlank @Email String email,
+            @NotBlank @Pattern(regexp = "\\d{6}", message = "OTP must be 6 digits") String otp) {
+    }
+
+    public record AdminLoginRequest(@NotBlank @Email String email, @NotBlank String password) {
     }
 
     private String clientIp(HttpServletRequest http) {
@@ -78,15 +82,22 @@ public class AuthController {
         return ApiResponse.ok(Map.of("loggedOut", true));
     }
 
+    @PostMapping("/admin/otp/request")
+    public ApiResponse<Map<String, Boolean>> requestAdminOtp(@Valid @RequestBody AdminOtpRequest req,
+            HttpServletRequest http) {
+        authService.requestAdminOtp(req.email(), clientIp(http));
+        return ApiResponse.ok(Map.of("sent", true));
+    }
+
+    @PostMapping("/admin/otp/verify")
+    public ApiResponse<AuthService.AuthTokenBundle> verifyAdminOtp(@Valid @RequestBody AdminOtpVerifyRequest req,
+            HttpServletRequest http) {
+        return ApiResponse.ok(authService.verifyAdminOtp(req.email(), req.otp(), clientIp(http)));
+    }
+
     @PostMapping("/admin/login")
     public ApiResponse<AuthService.AdminLoginStepResponse> adminLogin(@Valid @RequestBody AdminLoginRequest req,
             HttpServletRequest http) {
         return ApiResponse.ok(authService.adminLogin(req.email(), req.password(), clientIp(http)));
-    }
-
-    @PostMapping("/admin/mfa/verify")
-    public ApiResponse<AuthService.AuthTokenBundle> verifyAdminMfa(@Valid @RequestBody AdminMfaRequest req,
-            HttpServletRequest http) {
-        return ApiResponse.ok(authService.verifyAdminMfa(req.mfaChallengeToken(), req.code(), clientIp(http)));
     }
 }

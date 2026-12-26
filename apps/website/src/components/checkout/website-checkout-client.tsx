@@ -370,7 +370,7 @@ export function WebsiteCheckoutClient() {
                 <Download className="h-4 w-4" />
                 {BRAND.androidApp.isPlayStoreLive
                   ? `Open ${BRAND.mobileAppName} on Google Play`
-                  : `Download ${BRAND.mobileAppName} Android APK`}
+                  : `Download ${BRAND.mobileAppName} for Android`}
               </Button>
             </a>
             <Link href="/books">

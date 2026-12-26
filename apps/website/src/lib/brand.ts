@@ -1,8 +1,8 @@
 export const BRAND = {
   name: process.env.NEXT_PUBLIC_BRAND_NAME || "KNOWLEDGE OF QUANTUM MEDICINE",
   shortName: "Knowledge of Quantum Medicine",
-  domain: process.env.NEXT_PUBLIC_SITE_DOMAIN || "pathologyprasunna.com",
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://pathologyprasunna.com",
+  domain: process.env.NEXT_PUBLIC_SITE_DOMAIN || "pathologyprasuna.com",
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://pathologyprasuna.com",
   mobileAppName: "JSS",
   androidApp: {
     downloadUrl:

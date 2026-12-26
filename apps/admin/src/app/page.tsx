@@ -140,7 +140,7 @@ export default function AdminDashboardPage() {
                 : "Backend API not connected"}
             </p>
             <p className="text-xs text-ink-secondary mt-0.5">
-              Sign in with your MFA-protected administrator account (or start the Phase 3 Spring Boot backend on port 8080) to view live database metrics. No synthetic numbers are fabricated.
+              Sign in with your verified administrator Gmail (`pathologyprasuna@gmail.com`) via OTP to view live database metrics.
             </p>
           </div>
         </div>

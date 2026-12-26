@@ -70,7 +70,7 @@ export default function SupportPage() {
                   <Download className="h-4 w-4" />
                   {BRAND.androidApp.isPlayStoreLive
                     ? `Get ${BRAND.mobileAppName} on Google Play`
-                    : `Download ${BRAND.mobileAppName} APK (${BRAND.androidApp.sizeLabel})`}
+                    : `Download ${BRAND.mobileAppName} for Android`}
                 </Button>
               </a>
             </div>

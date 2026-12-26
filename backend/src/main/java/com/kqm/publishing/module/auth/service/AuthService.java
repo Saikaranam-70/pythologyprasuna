@@ -4,7 +4,6 @@ import com.kqm.publishing.common.config.AppProperties;
 import com.kqm.publishing.common.exception.AppException;
 import com.kqm.publishing.common.security.JwtService;
 import com.kqm.publishing.common.security.RateLimitService;
-import com.kqm.publishing.common.security.TotpService;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.AdminDoc;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.UserDoc;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.UserProfileDoc;
@@ -13,7 +12,7 @@ import com.kqm.publishing.infrastructure.persistence.mongo.repository.UserMongoR
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.UserProfileMongoRepository;
 import com.kqm.publishing.module.audit.service.AuditService;
 import com.kqm.publishing.module.notifications.service.NotificationService;
-import io.jsonwebtoken.Claims;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -30,12 +29,14 @@ public class AuthService {
     private final OtpStoreService otpStore;
     private final RefreshTokenStoreService refreshStore;
     private final JwtService jwtService;
-    private final TotpService totpService;
     private final PasswordEncoder passwordEncoder;
     private final RateLimitService rateLimitService;
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final AppProperties properties;
+
+    @Value("${app.security.admin-email:pathologyprasuna@gmail.com}")
+    private String allowedAdminEmail = "pathologyprasuna@gmail.com";
 
     public record AuthTokenBundle(
         String accessToken,
@@ -70,7 +71,6 @@ public class AuthService {
         OtpStoreService otpStore,
         RefreshTokenStoreService refreshStore,
         JwtService jwtService,
-        TotpService totpService,
         PasswordEncoder passwordEncoder,
         RateLimitService rateLimitService,
         NotificationService notificationService,
@@ -83,7 +83,6 @@ public class AuthService {
         this.otpStore = otpStore;
         this.refreshStore = refreshStore;
         this.jwtService = jwtService;
-        this.totpService = totpService;
         this.passwordEncoder = passwordEncoder;
         this.rateLimitService = rateLimitService;
         this.notificationService = notificationService;
@@ -187,6 +186,60 @@ public class AuthService {
         }
     }
 
+    public void requestAdminOtp(String rawEmail, String clientIp) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        String expectedAdmin = allowedAdminEmail.trim().toLowerCase();
+        if (!email.equals(expectedAdmin)) {
+            throw AppException.forbidden(
+                "UNAUTHORIZED_ADMIN_EMAIL",
+                "Admin OTP login is restricted exclusively to " + expectedAdmin + "."
+            );
+        }
+        rateLimitService.checkLimit("admin-otp-req:" + clientIp, 30, Duration.ofMinutes(15));
+        rateLimitService.checkLimit("admin-otp-email:" + email, 15, Duration.ofMinutes(15));
+
+        AdminDoc admin = adminRepo.findByEmailIgnoreCase(email).orElseGet(() -> {
+            AdminDoc created = new AdminDoc();
+            created.setEmail(email);
+            created.setFullName("Dr. Siva Kumar (Admin)");
+            created.setRoleCodes(List.of("SUPER_ADMIN"));
+            created.setMfaEnabled(false);
+            created.setStatus("ACTIVE");
+            return adminRepo.save(created);
+        });
+
+        if (!"ACTIVE".equals(admin.getStatus())) {
+            throw AppException.forbidden("ADMIN_DISABLED", "Admin account is disabled.");
+        }
+
+        String code = otpStore.createOtp("admin:" + email);
+        notificationService.sendEmailSync(
+            admin.getId(),
+            email,
+            "LOGIN_OTP",
+            "Knowledge of Quantum Medicine Admin Verification Code",
+            "Your single-use Admin Console verification code is: " + code + "\nValid for 10 minutes. Do not share this code."
+        );
+    }
+
+    public AuthTokenBundle verifyAdminOtp(String rawEmail, String otp, String clientIp) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        String expectedAdmin = allowedAdminEmail.trim().toLowerCase();
+        if (!email.equals(expectedAdmin)) {
+            throw AppException.forbidden("UNAUTHORIZED_ADMIN_EMAIL", "Only " + expectedAdmin + " is authorized.");
+        }
+        rateLimitService.checkLimit("admin-otp-verify:" + clientIp, 30, Duration.ofMinutes(15));
+
+        otpStore.verifyAndConsumeOtp("admin:" + email, otp);
+
+        AdminDoc admin = adminRepo.findByEmailIgnoreCase(email)
+            .orElseThrow(() -> AppException.unauthorized("ADMIN_NOT_FOUND", "Admin account not found."));
+        if (!"ACTIVE".equals(admin.getStatus())) {
+            throw AppException.forbidden("ADMIN_DISABLED", "Admin account is disabled.");
+        }
+        return completeAdminSession(admin, clientIp);
+    }
+
     public AdminLoginStepResponse adminLogin(String rawEmail, String password, String clientIp) {
         String email = rawEmail.trim().toLowerCase();
         rateLimitService.checkLimit("admin-login:" + clientIp, 20, Duration.ofMinutes(15));
@@ -217,28 +270,7 @@ public class AuthService {
         admin.setLockedUntil(null);
         adminRepo.save(admin);
 
-        if (properties.security().adminMfaRequired() || admin.isMfaEnabled()) {
-            String challenge = jwtService.issueAdminMfaChallengeToken(admin.getId(), admin.getEmail());
-            return new AdminLoginStepResponse(true, challenge, null);
-        }
-
         return new AdminLoginStepResponse(false, null, completeAdminSession(admin, clientIp));
-    }
-
-    public AuthTokenBundle verifyAdminMfa(String challengeToken, String totpCode, String clientIp) {
-        Claims claims = jwtService.parseAndVerify(challengeToken);
-        if (!"ADMIN_MFA_PENDING".equals(claims.get("realm", String.class))) {
-            throw AppException.unauthorized("INVALID_CHALLENGE", "Invalid MFA challenge token.");
-        }
-        AdminDoc admin = adminRepo.findById(claims.getSubject())
-            .orElseThrow(() -> AppException.unauthorized("ADMIN_NOT_FOUND", "Admin account not found."));
-
-        if (!totpService.verifyCode(admin.getMfaSecret(), totpCode)) {
-            auditService.record("ADMIN", admin.getId(), clientIp, "ADMIN_MFA_FAILED", "ADMIN", admin.getId(), "Invalid TOTP code");
-            throw AppException.unauthorized("INVALID_MFA_CODE", "Invalid authenticator code.");
-        }
-
-        return completeAdminSession(admin, clientIp);
     }
 
     private AuthTokenBundle completeAdminSession(AdminDoc admin, String clientIp) {

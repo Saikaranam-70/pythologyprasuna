@@ -65,6 +65,15 @@ fun JssNavHost(
 
     LaunchedEffect(currentRoute) {
         onRouteChanged(currentRoute)
+        if (
+            !askedNotificationPermissionThisSession &&
+            currentRoute in setOf("onboarding", "login", "home") &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !notificationsState.hasSystemPermission
+        ) {
+            askedNotificationPermissionThisSession = true
+            permissionPromptLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     LaunchedEffect(authState.otpSent) {
@@ -200,7 +209,16 @@ fun JssNavHost(
                 EmailLoginScreen(authState, authVm::onEmailChange, authVm::requestOtp)
             }
             composable("otp") {
-                OtpVerificationScreen(authState, authVm::onOtpChange, authVm::verifyOtpAndBindDevice, authVm::requestOtp)
+                OtpVerificationScreen(
+                    state = authState,
+                    onOtpChange = authVm::onOtpChange,
+                    onVerify = authVm::verifyOtpAndBindDevice,
+                    onResend = authVm::requestOtp,
+                    onBack = {
+                        authVm.resetOtpStep()
+                        navController.popBackStack()
+                    }
+                )
             }
             composable("complete_profile") {
                 CompleteProfileScreen(

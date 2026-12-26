@@ -252,6 +252,10 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch { prefs.setOnboarded(true) }
     }
 
+    fun resetOtpStep() {
+        _uiState.update { it.copy(otpSent = false, otp = "", errorMessage = null) }
+    }
+
     fun logout() {
         viewModelScope.launch {
             repository.logout()

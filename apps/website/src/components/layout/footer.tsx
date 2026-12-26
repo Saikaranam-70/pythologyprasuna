@@ -76,7 +76,7 @@ export function Footer() {
                 >
                   {BRAND.androidApp.isPlayStoreLive
                     ? `Get the ${BRAND.mobileAppName} Mobile App`
-                    : `Download ${BRAND.mobileAppName} Android App (APK)`}
+                    : `Download ${BRAND.mobileAppName} App (Android)`}
                 </a>
               </li>
               <li>

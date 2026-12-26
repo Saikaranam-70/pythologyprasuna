@@ -1,11 +1,14 @@
 package com.kqm.publishing.infrastructure.persistence.mongo;
 
+import com.kqm.publishing.infrastructure.persistence.mongo.document.AdminDoc;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.AuthorDoc;
 import com.kqm.publishing.infrastructure.persistence.mongo.document.RoleDoc;
+import com.kqm.publishing.infrastructure.persistence.mongo.repository.AdminMongoRepository;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.AuthorMongoRepository;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.RoleMongoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -20,10 +23,19 @@ public class BootstrapDataInitializer implements CommandLineRunner {
 
     private final RoleMongoRepository roleRepo;
     private final AuthorMongoRepository authorRepo;
+    private final AdminMongoRepository adminRepo;
 
-    public BootstrapDataInitializer(RoleMongoRepository roleRepo, AuthorMongoRepository authorRepo) {
+    @Value("${app.security.admin-email:pathologyprasuna@gmail.com}")
+    private String primaryAdminEmail = "pathologyprasuna@gmail.com";
+
+    public BootstrapDataInitializer(
+        RoleMongoRepository roleRepo,
+        AuthorMongoRepository authorRepo,
+        AdminMongoRepository adminRepo
+    ) {
         this.roleRepo = roleRepo;
         this.authorRepo = authorRepo;
+        this.adminRepo = adminRepo;
     }
 
     @Override
@@ -31,6 +43,7 @@ public class BootstrapDataInitializer implements CommandLineRunner {
         try {
             seedRoles();
             seedPrimaryAuthor();
+            seedPrimaryAdmin();
         } catch (Exception ex) {
             log.warn("Bootstrap seed skipped (MongoDB may not be running locally): {}", ex.getMessage());
         }
@@ -70,6 +83,19 @@ public class BootstrapDataInitializer implements CommandLineRunner {
             doc.setPrimaryFounder(true);
             doc.setPortraitUrl("/images/doctor/dr-siva-kumar-800.jpg");
             authorRepo.save(doc);
+        }
+    }
+
+    private void seedPrimaryAdmin() {
+        String email = primaryAdminEmail.trim().toLowerCase();
+        if (adminRepo.findByEmailIgnoreCase(email).isEmpty()) {
+            AdminDoc admin = new AdminDoc();
+            admin.setEmail(email);
+            admin.setFullName("Dr. Siva Kumar (Admin)");
+            admin.setRoleCodes(List.of("SUPER_ADMIN"));
+            admin.setMfaEnabled(false);
+            admin.setStatus("ACTIVE");
+            adminRepo.save(admin);
         }
     }
 }

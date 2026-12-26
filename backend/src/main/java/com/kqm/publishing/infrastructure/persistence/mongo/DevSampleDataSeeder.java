@@ -617,7 +617,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
     }
 
     private void seedSampleAdmin() {
-        String adminEmail = "admin@pathologyprasunna.com";
+        String adminEmail = "pathologyprasuna@gmail.com";
         if (adminRepo.findByEmailIgnoreCase(adminEmail).isEmpty()) {
             AdminDoc admin = new AdminDoc();
             admin.setEmail(adminEmail);
@@ -728,11 +728,13 @@ public class DevSampleDataSeeder implements CommandLineRunner {
     }
 
     private String pdfEsc(String input) {
-        return input
-            .replace("—", "-")
-            .replace("\\", "\\\\")
-            .replace("(", "\\(")
-            .replace(")", "\\)")
-            .replaceAll("[^\\x20-\\x7E]", " ");
+        if (input == null) {
+            return "";
+        }
+        String clean = input.replace("\u2014", "-");
+        clean = clean.replace("\\", "\\\\");
+        clean = clean.replace("(", "\\(");
+        clean = clean.replace(")", "\\)");
+        return clean.replaceAll("[^\\x20-\\x7E]", " ");
     }
 }

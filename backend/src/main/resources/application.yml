@@ -71,7 +71,8 @@ app:
     otp-ttl-seconds: 600
     otp-cooldown-seconds: ${OTP_COOLDOWN_SECONDS:15}
     otp-max-attempts: 5
-    admin-mfa-required: ${ADMIN_MFA_REQUIRED:true}
+    admin-mfa-required: ${ADMIN_MFA_REQUIRED:false}
+    admin-email: ${ADMIN_EMAIL:pathologyprasuna@gmail.com}
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}

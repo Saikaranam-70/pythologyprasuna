@@ -1,25 +1,32 @@
 "use client";
 
-import React, { useEffect, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ShieldCheck, KeyRound, AlertCircle } from "lucide-react";
+import { Mail, KeyRound, AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { adminFetch } from "@/lib/api";
 import { parseRolesFromJwt } from "@/lib/auth";
 import { useAdminAuth } from "@/components/providers/admin-providers";
 
-const loginSchema = z.object({
-  email: z.string().email("Enter valid administrator email."),
-  password: z.string().min(6, "Password is required."),
+const ADMIN_EMAIL = "pathologyprasuna@gmail.com";
+
+const emailSchema = z.object({
+  email: z
+    .string()
+    .email("Enter a valid admin email address.")
+    .refine(
+      (v) => v.trim().toLowerCase() === ADMIN_EMAIL,
+      `Only ${ADMIN_EMAIL} is authorized to sign in.`
+    ),
 });
 
-const mfaSchema = z.object({
-  code: z.string().regex(/^\d{6}$/, "Enter 6-digit TOTP authenticator code."),
+const otpSchema = z.object({
+  otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit verification code sent to Gmail."),
 });
 
 function getSafeNextPath(): string {
@@ -31,19 +38,13 @@ function getSafeNextPath(): string {
   return "/";
 }
 
-const emptySub = () => () => {};
-
 export default function AdminLoginPage() {
   const router = useRouter();
   const toast = useToast();
   const { session, loginSession } = useAdminAuth();
-  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [otpSentEmail, setOtpSentEmail] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const isLocalDevHost = useSyncExternalStore(
-    emptySub,
-    () => window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1",
-    () => false
-  );
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     if (session) {
@@ -51,18 +52,14 @@ export default function AdminLoginPage() {
     }
   }, [session, router]);
 
-  const loginForm = useForm<z.infer<typeof loginSchema>>({
-    resolver: zodResolver(loginSchema),
+  const emailForm = useForm<z.infer<typeof emailSchema>>({
+    resolver: zodResolver(emailSchema),
+    defaultValues: { email: ADMIN_EMAIL },
   });
 
-  useEffect(() => {
-    if (isLocalDevHost && !loginForm.getValues("email")) {
-      loginForm.setValue("email", "admin@pathologyprasunna.com");
-      loginForm.setValue("password", "KqmAdmin@2026");
-    }
-  }, [isLocalDevHost, loginForm]);
-  const mfaForm = useForm<z.infer<typeof mfaSchema>>({
-    resolver: zodResolver(mfaSchema),
+  const otpForm = useForm<z.infer<typeof otpSchema>>({
+    resolver: zodResolver(otpSchema),
+    defaultValues: { otp: "" },
   });
 
   const completeLogin = (bundle: {
@@ -81,56 +78,69 @@ export default function AdminLoginPage() {
     router.replace(getSafeNextPath());
   };
 
-  const onLogin = async (values: z.infer<typeof loginSchema>) => {
+  const onRequestOtp = async (values: z.infer<typeof emailSchema>) => {
     setErrorMsg(null);
-    const res = await adminFetch<{
-      mfaRequired: boolean;
-      mfaChallengeToken?: string;
-      tokens?: { accessToken: string; refreshToken: string; userId: string; email: string };
-    }>("/auth/admin/login", {
+    const targetEmail = values.email.trim().toLowerCase();
+    const res = await adminFetch<{ sent: boolean }>("/auth/admin/otp/request", {
       method: "POST",
-      body: JSON.stringify(values),
+      body: JSON.stringify({ email: targetEmail }),
     });
 
-    if (!res.success || !res.data) {
-      const msg = res.error?.message || "Authentication failed.";
+    if (!res.success) {
+      const msg = res.error?.message || "Unable to send OTP email.";
       setErrorMsg(msg);
-      toast.error("Sign in failed", msg);
+      toast.error("OTP request failed", msg);
       return;
     }
 
-    if (res.data.mfaRequired && res.data.mfaChallengeToken) {
-      setChallengeToken(res.data.mfaChallengeToken);
-      toast.info("MFA required", "Enter your 6-digit authenticator code.");
-    } else if (res.data.tokens) {
-      toast.success("Welcome to KQM Admin");
-      completeLogin(res.data.tokens);
-    }
+    otpForm.reset({ otp: "" });
+    setOtpSentEmail(targetEmail);
+    toast.success("OTP sent", `Check ${targetEmail} for your 6-digit login code.`);
   };
 
-  const onVerifyMfa = async (values: z.infer<typeof mfaSchema>) => {
-    if (!challengeToken) return;
+  const onResendOtp = async () => {
+    if (!otpSentEmail || resending) return;
+    setResending(true);
+    setErrorMsg(null);
+    const res = await adminFetch<{ sent: boolean }>("/auth/admin/otp/request", {
+      method: "POST",
+      body: JSON.stringify({ email: otpSentEmail }),
+    });
+    setResending(false);
+
+    if (!res.success) {
+      const msg = res.error?.message || "Unable to resend OTP right now.";
+      setErrorMsg(msg);
+      toast.error("Resend failed", msg);
+      return;
+    }
+    toast.success("OTP resent", `A new 6-digit code was sent to ${otpSentEmail}.`);
+  };
+
+  const onVerifyOtp = async (values: z.infer<typeof otpSchema>) => {
+    if (!otpSentEmail) return;
     setErrorMsg(null);
     const res = await adminFetch<{
       accessToken: string;
       refreshToken: string;
       userId: string;
       email: string;
-    }>("/auth/admin/mfa/verify", {
+    }>("/auth/admin/otp/verify", {
       method: "POST",
       body: JSON.stringify({
-        mfaChallengeToken: challengeToken,
-        code: values.code,
+        email: otpSentEmail,
+        otp: values.otp.trim(),
       }),
     });
 
     if (!res.success || !res.data) {
-      const msg = res.error?.message || "Invalid MFA code.";
+      const msg = res.error?.message || "Invalid or expired OTP code.";
       setErrorMsg(msg);
-      toast.error("MFA verification failed", msg);
+      toast.error("Verification failed", msg);
       return;
     }
-    toast.success("MFA verified", "Signed into Admin Console.");
+
+    toast.success("Signed in", "Welcome to Knowledge of Quantum Medicine Admin.");
     completeLogin(res.data);
   };
 
@@ -152,77 +162,96 @@ export default function AdminLoginPage() {
               Admin Console Sign In
             </h1>
             <p className="text-xs text-ink-muted mt-1">
-              Knowledge of Quantum Medicine &bull; RBAC + TOTP MFA Protected
+              Knowledge of Quantum Medicine &bull; Gmail OTP Verification
             </p>
           </div>
         </div>
 
-        {!challengeToken ? (
-          <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4" noValidate>
-            {isLocalDevHost && (
-              <div className="rounded-lg border border-gold/40 bg-subtle/60 px-3 py-2 text-xs text-ink-secondary flex items-center justify-between gap-2">
-                <span>Local testing admin credentials pre-filled.</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    loginForm.setValue("email", "admin@pathologyprasunna.com");
-                    loginForm.setValue("password", "KqmAdmin@2026");
-                  }}
-                  className="font-semibold text-crimson hover:underline shrink-0 cursor-pointer"
-                >
-                  Reset Demo
-                </button>
-              </div>
-            )}
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
-                Admin Email
-              </label>
-              <Input type="email" placeholder="admin@pathologyprasunna.com" {...loginForm.register("email")} />
-              {loginForm.formState.errors.email && (
-                <p className="mt-1 text-xs text-danger">{loginForm.formState.errors.email.message}</p>
-              )}
+        {!otpSentEmail ? (
+          <form onSubmit={emailForm.handleSubmit(onRequestOtp)} className="space-y-4" noValidate>
+            <div className="rounded-lg border border-gold/40 bg-subtle/60 px-3 py-2 text-xs text-ink-secondary">
+              One-time login codes are sent exclusively to{" "}
+              <strong className="text-ink">{ADMIN_EMAIL}</strong>.
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
-                Password
+                Authorized Admin Gmail
               </label>
-              <Input type="password" {...loginForm.register("password")} />
-              {loginForm.formState.errors.password && (
-                <p className="mt-1 text-xs text-danger">{loginForm.formState.errors.password.message}</p>
+              <Input
+                type="email"
+                placeholder={ADMIN_EMAIL}
+                {...emailForm.register("email")}
+              />
+              {emailForm.formState.errors.email && (
+                <p className="mt-1 text-xs text-danger">
+                  {emailForm.formState.errors.email.message}
+                </p>
               )}
             </div>
             <Button
               type="submit"
               variant="primary"
               className="w-full"
-              loading={loginForm.formState.isSubmitting}
-              loadingText="Signing in..."
+              loading={emailForm.formState.isSubmitting}
+              loadingText="Sending OTP to Gmail..."
             >
-              <ShieldCheck className="h-4 w-4" />
-              Sign In to Console
+              <Mail className="h-4 w-4" />
+              Send Verification OTP
             </Button>
           </form>
         ) : (
-          <form onSubmit={mfaForm.handleSubmit(onVerifyMfa)} className="space-y-4" noValidate>
+          <form onSubmit={otpForm.handleSubmit(onVerifyOtp)} className="space-y-4" noValidate>
+            <div className="rounded-lg border border-gold/40 bg-subtle/60 px-3 py-2 text-xs text-ink-secondary">
+              Enter the 6-digit verification code sent to{" "}
+              <strong className="text-ink">{otpSentEmail}</strong>.
+            </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
-                6-Digit Authenticator Code
+                6-Digit Gmail OTP
               </label>
-              <Input inputMode="numeric" maxLength={6} placeholder="000000" {...mfaForm.register("code")} />
-              {mfaForm.formState.errors.code && (
-                <p className="mt-1 text-xs text-danger">{mfaForm.formState.errors.code.message}</p>
+              <Input
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="000000"
+                autoFocus
+                {...otpForm.register("otp")}
+              />
+              {otpForm.formState.errors.otp && (
+                <p className="mt-1 text-xs text-danger">
+                  {otpForm.formState.errors.otp.message}
+                </p>
               )}
             </div>
             <Button
               type="submit"
               variant="primary"
               className="w-full"
-              loading={mfaForm.formState.isSubmitting}
-              loadingText="Verifying MFA..."
+              loading={otpForm.formState.isSubmitting}
+              loadingText="Verifying OTP..."
             >
-              <KeyRound className="h-4 w-4" /> Verify MFA &amp; Enter Console
+              <KeyRound className="h-4 w-4" />
+              Verify OTP &amp; Enter Console
             </Button>
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpSentEmail(null);
+                  setErrorMsg(null);
+                }}
+                className="inline-flex items-center gap-1 text-ink-secondary hover:text-ink cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Back
+              </button>
+              <button
+                type="button"
+                disabled={resending}
+                onClick={onResendOtp}
+                className="inline-flex items-center gap-1 font-semibold text-crimson hover:underline disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> {resending ? "Sending..." : "Resend OTP"}
+              </button>
+            </div>
           </form>
         )}
 
