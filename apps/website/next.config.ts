@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
+      { protocol: "https", hostname: "**.pathologyprasuna.com" },
       { protocol: "https", hostname: "**.pathologyprasunna.com" },
       { protocol: "https", hostname: "**.onrender.com" },
       { protocol: "https", hostname: "res.cloudinary.com" },
@@ -29,6 +30,22 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
+      },
+    ];
+  },
+  async rewrites() {
+    const raw = (
+      process.env.BACKEND_INTERNAL_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      (process.env.NODE_ENV === "production"
+        ? "https://kqm-publishing-backend.onrender.com/api/v1"
+        : "http://localhost:8080/api/v1")
+    ).replace(/\/+$/, "");
+    const backendApiBase = raw.endsWith("/api/v1") ? raw : `${raw}/api/v1`;
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${backendApiBase}/:path*`,
       },
     ];
   },

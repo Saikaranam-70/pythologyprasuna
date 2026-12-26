@@ -1,8 +1,6 @@
 const ENV_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 const RENDER_FALLBACK_API_URL = "https://kqm-publishing-backend.onrender.com/api/v1";
 
-const PUBLIC_API_URL = ENV_PUBLIC_API_URL || "http://localhost:8080/api/v1";
-
 const SERVER_API_URL =
   process.env.BACKEND_INTERNAL_URL?.replace(/\/$/, "") ||
   ENV_PUBLIC_API_URL ||
@@ -59,14 +57,9 @@ export function getApiBaseUrl(): string {
   if (typeof window === "undefined") {
     return SERVER_API_URL;
   }
-  if (ENV_PUBLIC_API_URL) {
-    return ENV_PUBLIC_API_URL;
-  }
-  const host = window.location.hostname;
-  if (host === "localhost" || host === "127.0.0.1") {
-    return PUBLIC_API_URL;
-  }
-  return RENDER_FALLBACK_API_URL;
+  // Route browser API calls through Next.js same-origin rewrite (/api/v1/*)
+  // so custom domains and preview URLs never hit cross-origin CORS preflight blocks.
+  return "/api/v1";
 }
 
 export async function apiFetch<T>(

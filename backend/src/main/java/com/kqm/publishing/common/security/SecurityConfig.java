@@ -15,7 +15,10 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Configuration
 @EnableMethodSecurity
@@ -64,7 +67,22 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(properties.cors().allowedOrigins());
+        Set<String> origins = new LinkedHashSet<>();
+        if (properties.cors().allowedOrigins() != null) {
+            origins.addAll(properties.cors().allowedOrigins());
+        }
+        origins.addAll(List.of(
+            "https://pathologyprasuna.com",
+            "https://www.pathologyprasuna.com",
+            "https://admin.pathologyprasuna.com",
+            "https://pathologyprasunna.com",
+            "https://www.pathologyprasunna.com",
+            "https://admin.pathologyprasunna.com",
+            "https://*.vercel.app",
+            "http://localhost:3000",
+            "http://localhost:3001"
+        ));
+        config.setAllowedOriginPatterns(new ArrayList<>(origins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Device-Installation-Id"));
         config.setAllowCredentials(true);
