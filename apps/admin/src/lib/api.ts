@@ -1,7 +1,10 @@
 import { getSessionSnapshot, clearAdminSession } from "./auth";
 
+const PROD_FALLBACK_API = "https://api.pathologyprasuna.com/api/v1";
+
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8080/api/v1";
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  (process.env.NODE_ENV === "production" ? PROD_FALLBACK_API : "http://localhost:8080/api/v1");
 
 export interface ApiEnvelope<T> {
   success: boolean;

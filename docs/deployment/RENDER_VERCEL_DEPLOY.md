@@ -26,10 +26,10 @@ This repository includes a root Blueprint at [render.yaml](../../render.yaml) an
 1. In Vercel, click **Add New... -> Project** and import this repository.
 2. Set **Root Directory** to `apps/website`.
 3. Add Environment Variables:
-   - `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com/api/v1`
-   - `BACKEND_INTERNAL_URL=https://<your-render-service>.onrender.com/api/v1`
-   - `NEXT_PUBLIC_SITE_URL=https://pathologyprasunna.com` (or your Vercel URL initially)
-4. Deploy. Connect custom domain `pathologyprasunna.com` once verified.
+   - `NEXT_PUBLIC_API_URL=https://api.pathologyprasuna.com/api/v1`
+   - `BACKEND_INTERNAL_URL=https://api.pathologyprasuna.com/api/v1`
+   - `NEXT_PUBLIC_SITE_URL=https://pathologyprasuna.com` (or your Vercel URL initially)
+4. Deploy. Connect custom domain `pathologyprasuna.com` once verified.
 
 ---
 
@@ -38,15 +38,15 @@ This repository includes a root Blueprint at [render.yaml](../../render.yaml) an
 1. In Vercel, import the same repository as a **second Vercel project**.
 2. Set **Root Directory** to `apps/admin`.
 3. Add Environment Variable:
-   - `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com/api/v1`
-4. Deploy. Update `CORS_ALLOWED_ORIGINS` on Render if using a custom domain such as `https://admin.pathologyprasunna.com`.
+   - `NEXT_PUBLIC_API_URL=https://api.pathologyprasuna.com/api/v1`
+4. Deploy. Update `CORS_ALLOWED_ORIGINS` if using a custom domain such as `https://admin.pathologyprasuna.com`.
 
 ---
 
-## 4. Point JSS Android Release Build to Render
+## 4. Point JSS Android Release Build to Production Backend
 
-Build the release APK/AAB against your live Render URL without editing source code:
+Build the release APK/AAB against your live backend (`https://api.pathologyprasuna.com/api/v1/`):
 
 ```powershell
-.\gradlew.bat assembleRelease -PRENDER_API_URL=https://<your-render-service>.onrender.com/api/v1/
+.\gradlew.bat assembleRelease -PAPI_BASE_URL=https://api.pathologyprasuna.com/api/v1/
 ```

@@ -1,10 +1,10 @@
 const ENV_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-const RENDER_FALLBACK_API_URL = "https://kqm-publishing-backend.onrender.com/api/v1";
+const PROD_FALLBACK_API_URL = "https://api.pathologyprasuna.com/api/v1";
 
 const SERVER_API_URL =
   process.env.BACKEND_INTERNAL_URL?.replace(/\/$/, "") ||
   ENV_PUBLIC_API_URL ||
-  (process.env.NODE_ENV === "production" ? RENDER_FALLBACK_API_URL : "http://localhost:8080/api/v1");
+  (process.env.NODE_ENV === "production" ? PROD_FALLBACK_API_URL : "http://localhost:8080/api/v1");
 
 const READER_SESSION_KEY = "kqm_reader_session";
 

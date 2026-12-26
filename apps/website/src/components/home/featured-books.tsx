@@ -82,7 +82,11 @@ function resolveCoverUrl(raw?: string | null): string | null {
   const trimmed = raw?.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
-  const origin = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1")
+  const fallback =
+    process.env.NODE_ENV === "production"
+      ? "https://api.pathologyprasuna.com/api/v1"
+      : "http://localhost:8080/api/v1";
+  const origin = (process.env.NEXT_PUBLIC_API_URL || fallback)
     .replace(/\/api\/v1\/?$/, "")
     .replace(/\/$/, "");
   return trimmed.startsWith("/") ? `${origin}${trimmed}` : `${origin}/${trimmed}`;

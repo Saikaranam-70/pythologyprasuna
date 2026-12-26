@@ -8,7 +8,7 @@ function resolveBackendBase(): string {
     process.env.BACKEND_INTERNAL_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
     (process.env.NODE_ENV === "production"
-      ? "https://kqm-publishing-backend.onrender.com/api/v1"
+      ? "https://api.pathologyprasuna.com/api/v1"
       : "http://localhost:8080/api/v1")
   ).replace(/\/+$/, "");
   return raw.endsWith("/api/v1") ? raw : `${raw}/api/v1`;

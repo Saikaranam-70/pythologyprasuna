@@ -18,11 +18,12 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val customApiUrl = (project.findProperty("RENDER_API_URL") as String?)
+        val customApiUrl = (project.findProperty("API_BASE_URL") as String?)
+            ?: (project.findProperty("RENDER_API_URL") as String?)
             ?: System.getenv("ANDROID_API_BASE_URL")
-        val prodApiUrl = customApiUrl ?: "https://api.pathologyprasunna.com/api/v1/"
+        val prodApiUrl = customApiUrl ?: "https://api.pathologyprasuna.com/api/v1/"
         val prodHost = Regex("https?://([^/:]+)").find(prodApiUrl)?.groupValues?.getOrNull(1)
-            ?: "api.pathologyprasunna.com"
+            ?: "api.pathologyprasuna.com"
         val tlsPin = (project.findProperty("TLS_PIN_SHA256") as String?) ?: ""
         buildConfigField("String", "API_BASE_URL", "\"$prodApiUrl\"")
         buildConfigField("String", "PINNED_DOMAIN", "\"$prodHost\"")
@@ -41,7 +42,8 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            val debugUrl = (project.findProperty("RENDER_API_URL") as String?)
+            val debugUrl = (project.findProperty("API_BASE_URL") as String?)
+                ?: (project.findProperty("RENDER_API_URL") as String?)
                 ?: "http://127.0.0.1:8080/api/v1/"
             buildConfigField("String", "API_BASE_URL", "\"$debugUrl\"")
         }
