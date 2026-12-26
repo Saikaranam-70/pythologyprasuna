@@ -223,6 +223,7 @@ export function WebsiteCheckoutClient() {
 
     const orderRes = await apiFetch<WebsiteOrderData>("/orders/website-checkout", {
       method: "POST",
+      timeoutMs: 45000,
       headers: { "Idempotency-Key": idemKey },
       body: JSON.stringify({
         email: trimmedEmail,
@@ -274,6 +275,7 @@ export function WebsiteCheckoutClient() {
       handler: async (paymentResponse: RazorpaySuccessPayload) => {
         const verifyRes = await apiFetch<VerifyPaymentData>("/payments/razorpay/verify-website", {
           method: "POST",
+          timeoutMs: 45000,
           body: JSON.stringify({
             email: orderData.customerEmail,
             orderId: orderData.orderId,

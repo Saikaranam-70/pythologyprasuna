@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class RateLimitService {
     private final StringRedisTemplate redisTemplate;
     private final Map<String, LocalWindow> localWindows = new ConcurrentHashMap<>();
+    private volatile long redisCooldownUntilMs = 0L;
 
     private record LocalWindow(AtomicInteger count, long expiresAtMs) {}
 
@@ -22,7 +23,8 @@ public class RateLimitService {
     }
 
     public void checkLimit(String key, int maxRequests, Duration window) {
-        if (redisTemplate != null) {
+        long now = System.currentTimeMillis();
+        if (redisTemplate != null && now >= redisCooldownUntilMs) {
             try {
                 String redisKey = "rl:" + key;
                 Long count = redisTemplate.opsForValue().increment(redisKey);
@@ -36,11 +38,11 @@ public class RateLimitService {
             } catch (AppException ex) {
                 throw ex;
             } catch (Exception ignored) {
-                // Fallback to local memory window if Redis is unreachable in dev/test
+                // Cooldown Redis retries for 10 minutes when Redis is not provisioned so requests stay fast
+                redisCooldownUntilMs = now + 600_000L;
             }
         }
 
-        long now = System.currentTimeMillis();
         localWindows.compute(key, (k, existing) -> {
             if (existing == null || existing.expiresAtMs() < now) {
                 return new LocalWindow(new AtomicInteger(1), now + window.toMillis());
