@@ -360,6 +360,25 @@ export function WebsiteCheckoutClient() {
           )}
 
           <div className="flex flex-wrap gap-3 pt-2">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={() => {
+                const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+                const fallbackUrl = BRAND.androidApp.isPlayStoreLive
+                  ? BRAND.androidApp.downloadUrl
+                  : `${window.location.origin}${BRAND.androidApp.downloadUrl}`;
+                if (isAndroid) {
+                  window.location.href = `intent://library#Intent;scheme=jss;package=com.kqm.jss;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
+                } else {
+                  window.location.href = fallbackUrl;
+                }
+              }}
+            >
+              <Smartphone className="h-4 w-4" />
+              Open {BRAND.mobileAppName} App
+            </Button>
             <a
               href={BRAND.androidApp.downloadUrl}
               download={BRAND.androidApp.isPlayStoreLive ? undefined : BRAND.androidApp.fileName}
@@ -369,12 +388,12 @@ export function WebsiteCheckoutClient() {
               <Button variant="gold" size="md">
                 <Download className="h-4 w-4" />
                 {BRAND.androidApp.isPlayStoreLive
-                  ? `Open ${BRAND.mobileAppName} on Google Play`
+                  ? `Get ${BRAND.mobileAppName} on Google Play`
                   : `Download ${BRAND.mobileAppName} for Android`}
               </Button>
             </a>
             <Link href="/books">
-              <Button variant="primary" size="md">
+              <Button variant="outline" size="md">
                 Browse More Books
               </Button>
             </Link>

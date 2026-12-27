@@ -68,13 +68,36 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun extractNotificationDeepLink(intent: Intent?) {
-        val route = intent?.getStringExtra(JssNotificationManager.EXTRA_ACTION_ROUTE) ?: return
-        val notificationId = intent.getStringExtra(JssNotificationManager.EXTRA_NOTIFICATION_ID)
-        val bookSlug = intent.getStringExtra(JssNotificationManager.EXTRA_BOOK_SLUG)
-        pendingDeepLink = NotificationDeepLink(
-            notificationId = notificationId,
-            route = route,
-            bookSlug = bookSlug
-        )
+        val extraRoute = intent?.getStringExtra(JssNotificationManager.EXTRA_ACTION_ROUTE)
+        if (!extraRoute.isNullOrBlank()) {
+            val notificationId = intent.getStringExtra(JssNotificationManager.EXTRA_NOTIFICATION_ID)
+            val bookSlug = intent.getStringExtra(JssNotificationManager.EXTRA_BOOK_SLUG)
+            pendingDeepLink = NotificationDeepLink(
+                notificationId = notificationId,
+                route = extraRoute,
+                bookSlug = bookSlug
+            )
+            return
+        }
+
+        val uri = intent?.data
+        if (uri != null && uri.scheme.equals("jss", ignoreCase = true)) {
+            val host = uri.host?.lowercase().orEmpty()
+            val slug = uri.pathSegments.firstOrNull()
+            val route = when (host) {
+                "book", "book_details" -> if (!slug.isNullOrBlank()) "book_details" else "explore"
+                "library" -> "library"
+                "explore" -> "explore"
+                "wishlist" -> "wishlist"
+                "notifications" -> "notifications"
+                "profile" -> "profile"
+                else -> "home"
+            }
+            pendingDeepLink = NotificationDeepLink(
+                notificationId = null,
+                route = route,
+                bookSlug = slug
+            )
+        }
     }
 }

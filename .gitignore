@@ -13,6 +13,7 @@ Thumbs.db
 *.p12
 *.jks
 *.keystore
+apps/android/keystore.properties
 google-services.json
 GoogleService-Info.plist
 
