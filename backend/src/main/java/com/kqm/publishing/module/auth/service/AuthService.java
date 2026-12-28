@@ -12,6 +12,7 @@ import com.kqm.publishing.infrastructure.persistence.mongo.repository.UserMongoR
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.UserProfileMongoRepository;
 import com.kqm.publishing.module.audit.service.AuditService;
 import com.kqm.publishing.module.notifications.service.NotificationService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ public class AuthService {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final AppProperties properties;
+    private final PlayReviewAccountService playReviewAccountService;
 
     @Value("${app.security.admin-email:pathologyprasuna@gmail.com}")
     private String allowedAdminEmail = "pathologyprasuna@gmail.com";
@@ -75,7 +77,8 @@ public class AuthService {
         RateLimitService rateLimitService,
         NotificationService notificationService,
         AuditService auditService,
-        AppProperties properties
+        AppProperties properties,
+        ObjectProvider<PlayReviewAccountService> playReviewProvider
     ) {
         this.userRepo = userRepo;
         this.profileRepo = profileRepo;
@@ -88,6 +91,7 @@ public class AuthService {
         this.notificationService = notificationService;
         this.auditService = auditService;
         this.properties = properties;
+        this.playReviewAccountService = playReviewProvider.getIfAvailable();
     }
 
     private String normalizeCustomerIdentifier(String rawInput) {
@@ -101,6 +105,12 @@ public class AuthService {
     public void requestCustomerOtp(String rawEmail, String clientIp) {
         String email = normalizeCustomerIdentifier(rawEmail);
         rateLimitService.checkLimit("otp-req:" + clientIp, 60, Duration.ofMinutes(10));
+
+        if (playReviewAccountService != null && playReviewAccountService.isReviewerEmail(email)) {
+            playReviewAccountService.ensureReviewerUserAndEntitlements();
+            return;
+        }
+
         rateLimitService.checkLimit("otp-email:" + email, 20, Duration.ofMinutes(15));
 
         UserDoc user = userRepo.findByEmailIgnoreCase(email).orElseGet(() -> {
@@ -127,7 +137,12 @@ public class AuthService {
         String email = normalizeCustomerIdentifier(rawEmail);
         rateLimitService.checkLimit("otp-verify:" + clientIp, 60, Duration.ofMinutes(10));
 
-        otpStore.verifyAndConsumeOtp(email, otp);
+        if (playReviewAccountService != null && playReviewAccountService.isReviewerEmail(email)) {
+            playReviewAccountService.verifyReviewerOtp(otp);
+            playReviewAccountService.ensureReviewerUserAndEntitlements();
+        } else {
+            otpStore.verifyAndConsumeOtp(email, otp);
+        }
 
         UserDoc user = userRepo.findByEmailIgnoreCase(email)
             .orElseThrow(() -> AppException.notFound("USER_NOT_FOUND", "User account not found."));

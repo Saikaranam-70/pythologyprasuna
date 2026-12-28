@@ -104,4 +104,28 @@ class DeviceRestrictionAndContentAccessTest {
         verify(refreshStore, times(1)).revokeFamily("fam-old");
         verify(deviceRepo, atLeast(2)).save(any(DeviceRegistrationDoc.class));
     }
+
+    @Test
+    void allowsGooglePlayReviewerAccountAcrossMultipleReviewDevicesWithoutConflict() {
+        DeviceRegistrationDoc existing = new DeviceRegistrationDoc();
+        existing.setId("dev-review-1");
+        existing.setUserId("user-review");
+        existing.setInstallationIdHash("old-review-hash");
+        existing.setDeviceModel("Pixel 7 Emulator");
+        existing.setStatus("ACTIVE");
+        existing.setRefreshTokenFamilyId("fam-r1");
+        existing.setLastSeenAt(Instant.now());
+
+        when(deviceRepo.findByUserIdAndStatus("user-review", "ACTIVE")).thenReturn(Optional.of(existing));
+
+        var res = deviceService.registerOrVerifyDevice(
+            "user-review", "reviewer@pathologyprasuna.com", "second-review-secret",
+            "ANDROID", "Pixel Tablet Emulator", "15", "1.0.1", "VERIFIED", null, "127.0.0.1"
+        );
+
+        assertTrue(res.activated());
+        assertFalse(res.conflictDetected());
+        assertEquals("REVOKED", existing.getStatus());
+        verify(refreshStore, times(1)).revokeFamily("fam-r1");
+    }
 }

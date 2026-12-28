@@ -12,10 +12,12 @@ import com.kqm.publishing.infrastructure.persistence.mongo.repository.UserMongoR
 import com.kqm.publishing.module.audit.service.AuditService;
 import com.kqm.publishing.module.auth.service.RefreshTokenStoreService;
 import com.kqm.publishing.module.notifications.service.NotificationService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,6 +30,12 @@ public class DeviceService {
     private final JwtService jwtService;
     private final NotificationService notificationService;
     private final AuditService auditService;
+
+    @Value("${app.play-review.enabled:true}")
+    private boolean playReviewEnabled = true;
+
+    @Value("${app.play-review.email:reviewer@pathologyprasuna.com}")
+    private String playReviewEmail = "reviewer@pathologyprasuna.com";
 
     public record RegisterDeviceResult(
         boolean activated,
@@ -88,12 +96,22 @@ public class DeviceService {
                 return new RegisterDeviceResult(true, false, active.getId(), access, refresh, null, null);
             }
 
-            // Different installation detected while an ACTIVE device already exists
-            auditService.record("USER", userId, clientIp, "DEVICE_LIMIT_CONFLICT", "DEVICE", active.getId(),
-                "Attempted login from " + deviceModel + " (" + platform + ")");
-            return new RegisterDeviceResult(
-                false, true, null, null, null, active.getDeviceModel(), active.getLastSeenAt()
-            );
+            if (!isPlayReviewerAccount(userEmail)) {
+                // Different installation detected while an ACTIVE device already exists
+                auditService.record("USER", userId, clientIp, "DEVICE_LIMIT_CONFLICT", "DEVICE", active.getId(),
+                    "Attempted login from " + deviceModel + " (" + platform + ")");
+                return new RegisterDeviceResult(
+                    false, true, null, null, null, active.getDeviceModel(), active.getLastSeenAt()
+                );
+            }
+
+            // Allow Google Play review devices to seamlessly rotate without triggering a device lock conflict
+            active.setStatus("REVOKED");
+            active.setRevokedAt(Instant.now());
+            active.setRevokedReason("Rotated by Play Review test device " + deviceModel);
+            active.setUpdatedAt(Instant.now());
+            deviceRepo.save(active);
+            refreshStore.revokeFamily(active.getRefreshTokenFamilyId());
         }
 
         // No active device yet -> activate this device immediately
@@ -234,13 +252,27 @@ public class DeviceService {
 
     public boolean isDeviceActiveForUser(String userId, String deviceId) {
         if (deviceId == null || deviceId.isBlank()) return false;
-        return deviceRepo.findByUserIdAndStatus(userId, "ACTIVE")
+        boolean matchesActive = deviceRepo.findByUserIdAndStatus(userId, "ACTIVE")
             .map(d -> d.getId().equals(deviceId))
             .orElse(false);
+        if (matchesActive) {
+            return true;
+        }
+        return playReviewEnabled
+            && userRepo.findById(userId).map(u -> isPlayReviewerAccount(u.getEmail())).orElse(false)
+            && deviceRepo.findById(deviceId).map(d -> userId.equals(d.getUserId())).orElse(false);
     }
 
     public List<DeviceRegistrationDoc> getDeviceHistory(String userId) {
         return deviceRepo.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    private boolean isPlayReviewerAccount(String rawEmail) {
+        if (!playReviewEnabled || rawEmail == null || playReviewEmail == null || playReviewEmail.isBlank()) {
+            return false;
+        }
+        return rawEmail.trim().toLowerCase(Locale.ROOT)
+            .equals(playReviewEmail.trim().toLowerCase(Locale.ROOT));
     }
 
     private void notifyUserDeviceDecision(String userId, String subject, String message) {

@@ -73,6 +73,11 @@ app:
     otp-max-attempts: 5
     admin-mfa-required: ${ADMIN_MFA_REQUIRED:false}
     admin-email: ${ADMIN_EMAIL:pathologyprasuna@gmail.com}
+  play-review:
+    enabled: ${PLAY_REVIEW_ENABLED:true}
+    email: ${PLAY_REVIEW_EMAIL:reviewer@pathologyprasuna.com}
+    otp: ${PLAY_REVIEW_OTP:482910}
+    books-limit: ${PLAY_REVIEW_BOOKS_LIMIT:3}
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}

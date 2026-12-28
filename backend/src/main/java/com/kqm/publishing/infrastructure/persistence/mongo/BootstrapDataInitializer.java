@@ -6,8 +6,10 @@ import com.kqm.publishing.infrastructure.persistence.mongo.document.RoleDoc;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.AdminMongoRepository;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.AuthorMongoRepository;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.RoleMongoRepository;
+import com.kqm.publishing.module.auth.service.PlayReviewAccountService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -24,6 +26,7 @@ public class BootstrapDataInitializer implements CommandLineRunner {
     private final RoleMongoRepository roleRepo;
     private final AuthorMongoRepository authorRepo;
     private final AdminMongoRepository adminRepo;
+    private final PlayReviewAccountService playReviewAccountService;
 
     @Value("${app.security.admin-email:pathologyprasuna@gmail.com}")
     private String primaryAdminEmail = "pathologyprasuna@gmail.com";
@@ -31,11 +34,13 @@ public class BootstrapDataInitializer implements CommandLineRunner {
     public BootstrapDataInitializer(
         RoleMongoRepository roleRepo,
         AuthorMongoRepository authorRepo,
-        AdminMongoRepository adminRepo
+        AdminMongoRepository adminRepo,
+        ObjectProvider<PlayReviewAccountService> playReviewProvider
     ) {
         this.roleRepo = roleRepo;
         this.authorRepo = authorRepo;
         this.adminRepo = adminRepo;
+        this.playReviewAccountService = playReviewProvider.getIfAvailable();
     }
 
     @Override
@@ -44,6 +49,9 @@ public class BootstrapDataInitializer implements CommandLineRunner {
             seedRoles();
             seedPrimaryAuthor();
             seedPrimaryAdmin();
+            if (playReviewAccountService != null) {
+                playReviewAccountService.ensureReviewerUserAndEntitlements();
+            }
         } catch (Exception ex) {
             log.warn("Bootstrap seed skipped (MongoDB may not be running locally): {}", ex.getMessage());
         }
