@@ -83,16 +83,23 @@ class NotificationsViewModel @Inject constructor(
             repository.fetchNotifications()
                 .onSuccess { feed ->
                     lastSyncedAtMs = System.currentTimeMillis()
+                    val safeItems = feed.items.filter { item ->
+                        JssNotificationManager.isUserFacingNotification(
+                            templateCode = item.templateCode,
+                            title = item.title,
+                            body = item.body
+                        )
+                    }
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            items = feed.items,
-                            unreadCount = feed.unreadCount.toInt(),
+                            items = safeItems,
+                            unreadCount = safeItems.count { item -> !item.read },
                             errorMessage = null
                         )
                     }
                     if (emitSystemPopup) {
-                        dispatchNewSystemNotifications(feed.items)
+                        dispatchNewSystemNotifications(safeItems)
                     }
                 }
                 .onFailure { err ->
@@ -120,7 +127,8 @@ class NotificationsViewModel @Inject constructor(
                     body = item.body,
                     category = item.category,
                     actionRoute = item.actionRoute ?: "notifications",
-                    bookSlug = item.bookSlug
+                    bookSlug = item.bookSlug,
+                    templateCode = item.templateCode
                 )
             }
             newlyShown += item.id

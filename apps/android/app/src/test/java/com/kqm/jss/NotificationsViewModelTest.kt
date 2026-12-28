@@ -88,10 +88,10 @@ class NotificationsViewModelTest {
         assertEquals(2, vm.state.value.items.size)
         assertEquals(1, vm.state.value.unreadCount)
         verify(exactly = 1) {
-            notifManager.showSystemNotification("n-1", "Book Unlocked", "Your pathology book is ready", "ORDER", "library", null)
+            notifManager.showSystemNotification("n-1", "Book Unlocked", "Your pathology book is ready", "ORDER", "library", null, "PURCHASE_CONFIRMED")
         }
         verify(exactly = 0) {
-            notifManager.showSystemNotification("n-2", any(), any(), any(), any(), any())
+            notifManager.showSystemNotification("n-2", any(), any(), any(), any(), any(), any())
         }
 
         vm.markRead("n-1")
@@ -104,5 +104,55 @@ class NotificationsViewModelTest {
         vm.resetOnLogout()
         assertFalse(vm.state.value.items.isNotEmpty())
         assertEquals(0, vm.state.value.unreadCount)
+    }
+
+    @Test
+    fun `otp and mfa items are stripped from both in-app feed and OS notification tray`() = runTest {
+        val items = listOf(
+            NotificationItemDto(
+                id = "otp-1",
+                templateCode = "LOGIN_OTP",
+                category = "ANNOUNCEMENT",
+                title = "Your Knowledge of Quantum Medicine Verification Code",
+                body = "Your single-use verification code is: 482910. Do not share this code.",
+                read = false,
+                actionRoute = "notifications"
+            ),
+            NotificationItemDto(
+                id = "otp-2",
+                templateCode = "ANNOUNCEMENT",
+                category = "ANNOUNCEMENT",
+                title = "Verification Code",
+                body = "Your verification code is: 112233. Do not share this code.",
+                read = false,
+                actionRoute = "notifications"
+            ),
+            NotificationItemDto(
+                id = "rel-1",
+                templateCode = "NEW_BOOK_RELEASE",
+                category = "RELEASE",
+                title = "New Edition Published",
+                body = "Explore Dr. Siva Kumar's latest handbook.",
+                read = false,
+                actionRoute = "explore"
+            )
+        )
+        coEvery { repo.fetchNotifications() } returns Result.success(NotificationFeedDto(3L, items))
+
+        val vm = NotificationsViewModel(context, repo, prefs, crypto, notifManager)
+        advanceUntilIdle()
+
+        assertEquals(listOf("rel-1"), vm.state.value.items.map { it.id })
+        assertEquals(1, vm.state.value.unreadCount)
+        verify(exactly = 0) {
+            notifManager.showSystemNotification("otp-1", any(), any(), any(), any(), any(), any())
+            notifManager.showSystemNotification("otp-2", any(), any(), any(), any(), any(), any())
+        }
+        verify(exactly = 1) {
+            notifManager.showSystemNotification("rel-1", "New Edition Published", "Explore Dr. Siva Kumar's latest handbook.", "RELEASE", "explore", null, "NEW_BOOK_RELEASE")
+        }
+        assertFalse(JssNotificationManager.isUserFacingNotification("LOGIN_OTP", "Code", "123456"))
+        assertFalse(JssNotificationManager.isUserFacingNotification(null, "Verification Code", "Do not share this code"))
+        assertTrue(JssNotificationManager.isUserFacingNotification("PURCHASE_CONFIRMED", "Order Confirmed", "Book unlocked in My Library"))
     }
 }

@@ -123,11 +123,11 @@ fun JssNavHost(
         link.notificationId?.let { notificationsVm.markRead(it) }
         if (link.route == "book_details" && !link.bookSlug.isNullOrBlank()) {
             catalogVm.selectBookBySlug(link.bookSlug)
-            navController.navigate("book_details")
+            navController.navigate("book_details") { launchSingleTop = true }
         } else if (link.route in setOf("home", "explore", "library", "wishlist", "profile", "notifications", "devices")) {
-            navController.navigate(link.route)
+            navController.navigate(link.route) { launchSingleTop = true }
         } else {
-            navController.navigate("notifications")
+            navController.navigate("notifications") { launchSingleTop = true }
         }
         onConsumeDeepLink()
     }

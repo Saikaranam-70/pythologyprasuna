@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/account", "/cart", "/checkout", "/search", "/api/"],
+        disallow: ["/account", "/cart", "/checkout", "/search", "/app-preview", "/api/"],
       },
     ],
     host: BRAND.siteUrl,

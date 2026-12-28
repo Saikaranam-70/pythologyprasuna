@@ -85,7 +85,7 @@ export function Navbar() {
 
   const navLinkClass = (active: boolean) =>
     cn(
-      "inline-flex items-center gap-1 rounded-md px-2 xl:px-3 py-1.5 text-[12px] xl:text-[13px] font-medium transition-all duration-200 whitespace-nowrap",
+      "inline-flex items-center gap-1 rounded-md px-2 2xl:px-2.5 py-1.5 text-[12px] 2xl:text-[13px] font-medium transition-all duration-200 whitespace-nowrap",
       active
         ? "bg-gradient-to-b from-[#2663E6] to-[#1641A6] text-white font-semibold border border-cyan-300/40 shadow-[0_0_16px_rgba(37,99,235,0.55)]"
         : "text-[#D4E0F7] hover:text-white hover:bg-white/8"
@@ -98,10 +98,10 @@ export function Navbar() {
       {/* Main Navigation Row */}
       <div
         ref={navRef}
-        className="mx-auto flex h-[66px] max-w-[1380px] items-center justify-between gap-3 px-3 sm:px-6 lg:px-8"
+        className="mx-auto flex h-[66px] max-w-[1380px] items-center justify-between gap-2 px-3 sm:px-5 lg:px-6"
       >
         {/* Left Brand Logo + Subtitle */}
-        <div className="min-w-0 flex-1 lg:flex-none flex items-center">
+        <div className="min-w-0 flex-1 xl:flex-none flex items-center">
           <BrandLogo
             variant="horizontal"
             tone="onDark"
@@ -112,7 +112,7 @@ export function Navbar() {
         {/* Desktop Links + Dropdowns */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden lg:flex items-center gap-0.5 xl:gap-1"
+          className="hidden xl:flex items-center gap-0.5 2xl:gap-1"
         >
           <Link href="/" className={navLinkClass(isActive("/"))}>
             <Home className="h-3.5 w-3.5 opacity-90" />
@@ -306,7 +306,7 @@ export function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
-            className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-300/25 bg-[#091742]/85 text-white hover:border-cyan-400/60 cursor-pointer"
+            className="xl:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-300/25 bg-[#091742]/85 text-white hover:border-cyan-400/60 cursor-pointer"
           >
             {mobileOpen ? (
               <X className="h-4 w-4" />

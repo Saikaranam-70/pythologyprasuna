@@ -42,6 +42,16 @@ class NotificationServiceTest {
                     .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
                     .toList();
             });
+        when(repo.findTop50ByRecipientIdInAndChannelOrderByCreatedAtDesc(any(), any()))
+            .thenAnswer(inv -> {
+                List<String> ids = inv.getArgument(0);
+                String channel = inv.getArgument(1);
+                return store.stream()
+                    .filter(d -> ids.contains(d.getRecipientId()))
+                    .filter(d -> channel.equalsIgnoreCase(d.getChannel()))
+                    .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                    .toList();
+            });
         when(repo.findById(any())).thenAnswer(inv -> {
             String id = inv.getArgument(0);
             return store.stream().filter(d -> d.getId().equals(id)).findFirst();
@@ -57,13 +67,33 @@ class NotificationServiceTest {
         List<NotificationDoc> store = new ArrayList<>();
         NotificationService service = createService(store);
 
-        NotificationDoc otp = new NotificationDoc();
-        otp.setRecipientId("user-a");
-        otp.setTemplateCode("OTP_LOGIN");
-        otp.setTitle("Your OTP");
-        otp.setBody("123456");
-        otp.setCreatedAt(Instant.now());
-        store.add(otp);
+        NotificationDoc legacyOtp = new NotificationDoc();
+        legacyOtp.setRecipientId("user-a");
+        legacyOtp.setChannel("IN_APP");
+        legacyOtp.setTemplateCode("OTP_LOGIN");
+        legacyOtp.setTitle("Your OTP");
+        legacyOtp.setBody("123456");
+        legacyOtp.setCreatedAt(Instant.now());
+        store.add(legacyOtp);
+
+        NotificationDoc loginOtp = new NotificationDoc();
+        loginOtp.setRecipientId("user-a");
+        loginOtp.setChannel("EMAIL");
+        loginOtp.setTemplateCode("LOGIN_OTP");
+        loginOtp.setTitle("Your Knowledge of Quantum Medicine Verification Code");
+        loginOtp.setBody("Your single-use verification code is: 654321");
+        loginOtp.setCreatedAt(Instant.now());
+        store.add(loginOtp);
+
+        service.sendEmailSync(
+            "user-a",
+            "user-a@example.com",
+            "LOGIN_OTP",
+            "Verification Code",
+            "Your single-use verification code is: 998877"
+        );
+        assertThat(store.stream().filter(d -> "EMAIL".equals(d.getChannel()) && "LOGIN_OTP".equals(d.getTemplateCode())))
+            .anyMatch(d -> "[REDACTED VERIFICATION EMAIL]".equals(d.getBody()));
 
         NotificationDoc purchase = service.recordInAppNotification(
             "user-a",
@@ -82,7 +112,7 @@ class NotificationServiceTest {
         var feedUserA = service.getFeedForUser("user-a");
         assertThat(feedUserA.unreadCount()).isEqualTo(2);
         assertThat(feedUserA.items()).extracting(NotificationService.NotificationItemDto::templateCode)
-            .doesNotContain("OTP_LOGIN");
+            .doesNotContain("OTP_LOGIN", "LOGIN_OTP", "ADMIN_MFA", "SUPPORT_INQUIRY");
 
         service.markRead(broadcast.getId(), "user-a");
 

@@ -53,6 +53,10 @@ class JssNotificationSyncWorker(
 
         val newlyDelivered = mutableSetOf<String>()
         for (item in feed.items) {
+            if (!JssNotificationManager.isUserFacingNotification(item.templateCode, item.title, item.body)) {
+                newlyDelivered += item.id
+                continue
+            }
             if (item.read || item.id in seenIds) continue
             val allowedByCategory = when (item.category.uppercase()) {
                 "ORDER", "DEVICE" -> settings.ordersAndSecurity
@@ -65,7 +69,8 @@ class JssNotificationSyncWorker(
                     body = item.body,
                     category = item.category,
                     actionRoute = item.actionRoute ?: "notifications",
-                    bookSlug = item.bookSlug
+                    bookSlug = item.bookSlug,
+                    templateCode = item.templateCode
                 )
             }
             newlyDelivered += item.id

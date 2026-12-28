@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.json.JSONArray;
@@ -33,7 +34,14 @@ import org.json.JSONObject;
 public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     public static final String BROADCAST_RECIPIENT_ID = "ALL";
-    private static final Set<String> EXCLUDED_IN_APP_TEMPLATES = Set.of("OTP_LOGIN", "ADMIN_MFA", "SUPPORT_INQUIRY");
+    public static final String CHANNEL_IN_APP = "IN_APP";
+    private static final Set<String> EXCLUDED_IN_APP_TEMPLATES = Set.of(
+            "LOGIN_OTP",
+            "OTP_LOGIN",
+            "ADMIN_OTP",
+            "ADMIN_LOGIN_OTP",
+            "ADMIN_MFA",
+            "SUPPORT_INQUIRY");
 
     private final NotificationMongoRepository notificationRepo;
     private final JavaMailSender mailSender;
@@ -104,13 +112,16 @@ public class NotificationService {
             String subject,
             String body,
             boolean throwOnFailure) {
+        String auditBody = isSensitiveTemplate(templateCode)
+                ? "[REDACTED VERIFICATION EMAIL]"
+                : body;
         NotificationDoc doc = new NotificationDoc();
         doc.setRecipientType("USER");
         doc.setRecipientId(recipientId);
         doc.setChannel("EMAIL");
         doc.setTemplateCode(templateCode);
         doc.setTitle(subject);
-        doc.setBody(body);
+        doc.setBody(auditBody);
         doc.setMetadata(Map.of("to", toEmail));
 
         String htmlBody = buildHtmlEmail(templateCode, subject, body);
@@ -304,14 +315,34 @@ public class NotificationService {
 
     public NotificationFeedResult getFeedForUser(String userId) {
         ensureStarterBroadcasts();
-        List<NotificationDoc> rawDocs = notificationRepo.findTop50ByRecipientIdInOrderByCreatedAtDesc(
-                List.of(userId, BROADCAST_RECIPIENT_ID));
+        List<NotificationDoc> rawDocs = notificationRepo.findTop50ByRecipientIdInAndChannelOrderByCreatedAtDesc(
+                List.of(userId, BROADCAST_RECIPIENT_ID), CHANNEL_IN_APP);
         List<NotificationItemDto> items = rawDocs.stream()
-                .filter(d -> d.getTemplateCode() == null || !EXCLUDED_IN_APP_TEMPLATES.contains(d.getTemplateCode()))
+                .filter(this::isInAppFeedEligible)
                 .map(d -> toDto(d, userId))
                 .toList();
         long unreadCount = items.stream().filter(i -> !i.read()).count();
         return new NotificationFeedResult(unreadCount, items);
+    }
+
+    private boolean isSensitiveTemplate(String templateCode) {
+        if (templateCode == null || templateCode.isBlank()) {
+            return false;
+        }
+        String normalized = templateCode.trim().toUpperCase(Locale.ROOT);
+        return EXCLUDED_IN_APP_TEMPLATES.contains(normalized)
+                || normalized.contains("OTP")
+                || normalized.contains("MFA");
+    }
+
+    private boolean isInAppFeedEligible(NotificationDoc doc) {
+        if (doc == null) {
+            return false;
+        }
+        if (doc.getChannel() != null && !CHANNEL_IN_APP.equalsIgnoreCase(doc.getChannel())) {
+            return false;
+        }
+        return !isSensitiveTemplate(doc.getTemplateCode());
     }
 
     public void markRead(String notificationId, String userId) {
@@ -332,10 +363,13 @@ public class NotificationService {
     }
 
     public void markAllRead(String userId) {
-        List<NotificationDoc> docs = notificationRepo.findTop50ByRecipientIdInOrderByCreatedAtDesc(
-                List.of(userId, BROADCAST_RECIPIENT_ID));
+        List<NotificationDoc> docs = notificationRepo.findTop50ByRecipientIdInAndChannelOrderByCreatedAtDesc(
+                List.of(userId, BROADCAST_RECIPIENT_ID), CHANNEL_IN_APP);
         Instant now = Instant.now();
         for (NotificationDoc doc : docs) {
+            if (!isInAppFeedEligible(doc)) {
+                continue;
+            }
             if (BROADCAST_RECIPIENT_ID.equals(doc.getRecipientId())) {
                 Set<String> readers = doc.getReadByUserIds() != null
                         ? new HashSet<>(doc.getReadByUserIds())

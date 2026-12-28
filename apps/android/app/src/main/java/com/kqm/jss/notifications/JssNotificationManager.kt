@@ -17,7 +17,6 @@ import com.kqm.jss.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.abs
 
 @Singleton
 class JssNotificationManager @Inject constructor(
@@ -31,6 +30,40 @@ class JssNotificationManager @Inject constructor(
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
         const val EXTRA_ACTION_ROUTE = "extra_action_route"
         const val EXTRA_BOOK_SLUG = "extra_book_slug"
+
+        private val EXCLUDED_TEMPLATE_TOKENS = setOf(
+            "LOGIN_OTP",
+            "OTP_LOGIN",
+            "ADMIN_OTP",
+            "ADMIN_LOGIN_OTP",
+            "ADMIN_MFA",
+            "SUPPORT_INQUIRY"
+        )
+
+        /**
+         * Defense-in-depth guard ensuring OTP/MFA verification emails never surface
+         * in the JSS in-app feed or Android system notification shade.
+         */
+        fun isUserFacingNotification(templateCode: String?, title: String?, body: String?): Boolean {
+            val normalizedTemplate = templateCode?.trim()?.uppercase().orEmpty()
+            if (normalizedTemplate.isNotEmpty() && (
+                    normalizedTemplate in EXCLUDED_TEMPLATE_TOKENS ||
+                        normalizedTemplate.contains("OTP") ||
+                        normalizedTemplate.contains("MFA")
+                    )
+            ) {
+                return false
+            }
+            val combined = "${title.orEmpty()} ${body.orEmpty()}".lowercase()
+            if (combined.contains("verification code is") ||
+                combined.contains("single-use verification") ||
+                combined.contains("one-time login code") ||
+                (combined.contains("verification code") && combined.contains("do not share"))
+            ) {
+                return false
+            }
+            return true
+        }
     }
 
     fun createNotificationChannels() {
@@ -83,8 +116,10 @@ class JssNotificationManager @Inject constructor(
         body: String,
         category: String = "ANNOUNCEMENT",
         actionRoute: String? = "notifications",
-        bookSlug: String? = null
+        bookSlug: String? = null,
+        templateCode: String? = null
     ): Boolean {
+        if (!isUserFacingNotification(templateCode, title, body)) return false
         if (!hasSystemPermission()) return false
         createNotificationChannels()
 
@@ -109,7 +144,7 @@ class JssNotificationManager @Inject constructor(
             }
         }
 
-        val requestCode = abs(notificationId.hashCode())
+        val requestCode = notificationId.hashCode() and 0x7fffffff
         val pendingIntent = PendingIntent.getActivity(
             context,
             requestCode,
