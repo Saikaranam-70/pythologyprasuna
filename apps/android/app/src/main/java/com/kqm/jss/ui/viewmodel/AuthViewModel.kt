@@ -59,8 +59,15 @@ class AuthViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             prefs.userEmail.collect { savedEmail ->
-                if (!savedEmail.isNullOrBlank() && _uiState.value.email.isBlank()) {
-                    _uiState.update { it.copy(email = savedEmail) }
+                // Restore signed-in email only for authenticated Profile/Library screens; never pre-fill login input
+                if (!savedEmail.isNullOrBlank()) {
+                    _uiState.update { state ->
+                        if (state.isAuthenticated && state.email.isBlank()) {
+                            state.copy(email = savedEmail)
+                        } else {
+                            state
+                        }
+                    }
                 }
             }
         }

@@ -119,6 +119,12 @@ class DeviceRestrictionAndContentAccessTest {
         when(deviceRepo.findByUserIdAndInstallationIdHash(eq("user-review"), any())).thenReturn(Optional.empty());
         when(deviceRepo.findAllByUserIdAndStatusOrderByLastSeenAtDesc("user-review", "ACTIVE"))
             .thenAnswer(inv -> List.of(phone1));
+        List<DeviceRegistrationDoc> saved = new java.util.ArrayList<>();
+        when(deviceRepo.save(any(DeviceRegistrationDoc.class))).thenAnswer(inv -> {
+            DeviceRegistrationDoc d = inv.getArgument(0);
+            saved.add(d);
+            return d;
+        });
 
         var res = deviceService.registerOrVerifyDevice(
             "user-review", "reviewer@pathologyprasuna.com", "second-review-secret",
@@ -128,6 +134,8 @@ class DeviceRestrictionAndContentAccessTest {
         assertTrue(res.activated());
         assertFalse(res.conflictDetected());
         assertEquals("ACTIVE", phone1.getStatus());
+        assertFalse(saved.isEmpty());
+        assertEquals("ACTIVE_SHARED", saved.get(0).getStatus());
         verify(refreshStore, never()).revokeFamily("fam-r1");
         assertTrue(deviceService.isDeviceActiveForUser("user-review", "dev-review-1"));
     }

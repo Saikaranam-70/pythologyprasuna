@@ -95,27 +95,31 @@ class JssRepository @Inject constructor(
                 prefs.saveSessionMeta(authRes.data.email, deviceId)
                 AuthOutcome.Authenticated(deviceId, authRes.data.profileCompleted)
             } else {
-                AuthOutcome.Error(body?.error?.message ?: "Device registration failed")
+                val errMsg = body?.error?.message ?: parseErrorMessage(regResponse.errorBody()?.string())
+                AuthOutcome.Error(errMsg ?: "Device registration failed (${regResponse.code()})")
             }
         } catch (ex: Exception) {
             AuthOutcome.Error(friendlyError(ex))
         }
     }
 
+    private fun parseErrorMessage(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val jsonMsg = runCatching {
+            org.json.JSONObject(raw).optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+        if (!jsonMsg.isNullOrBlank()) return jsonMsg
+        return runCatching {
+            val type = object : TypeToken<ApiEnvelope<Any>>() {}.type
+            Gson().fromJson<ApiEnvelope<Any>>(raw, type)?.error?.message
+        }.getOrNull()
+    }
+
     private fun friendlyError(ex: Throwable): String {
         if (ex is HttpException) {
             val raw = runCatching { ex.response()?.errorBody()?.string() }.getOrNull()
-            if (!raw.isNullOrBlank()) {
-                val jsonMsg = runCatching {
-                    org.json.JSONObject(raw).optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
-                }.getOrNull()
-                if (!jsonMsg.isNullOrBlank()) return jsonMsg
-                val parsed = runCatching {
-                    val type = object : TypeToken<ApiEnvelope<Any>>() {}.type
-                    Gson().fromJson<ApiEnvelope<Any>>(raw, type)?.error?.message
-                }.getOrNull()
-                if (!parsed.isNullOrBlank()) return parsed
-            }
+            val parsed = parseErrorMessage(raw)
+            if (!parsed.isNullOrBlank()) return parsed
             if (ex.code() == 401) {
                 return "Session expired. Please sign out (Profile -> Settings) and sign in again with your registered email."
             }

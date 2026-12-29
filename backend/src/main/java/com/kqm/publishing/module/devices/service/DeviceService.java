@@ -82,9 +82,12 @@ public class DeviceService {
 
         if (isPlayReviewerAccount(userEmail)) {
             var existingForThisMobile = deviceRepo.findByUserIdAndInstallationIdHash(userId, installHash);
+            boolean hasPrimaryActive = findPrimaryActiveDevice(userId).isPresent();
             if (existingForThisMobile.isPresent()) {
                 DeviceRegistrationDoc device = existingForThisMobile.get();
-                device.setStatus("ACTIVE");
+                if (!"ACTIVE".equals(device.getStatus()) && !"ACTIVE_SHARED".equals(device.getStatus())) {
+                    device.setStatus(hasPrimaryActive ? "ACTIVE_SHARED" : "ACTIVE");
+                }
                 device.setPlatform(platform);
                 device.setDeviceModel(deviceModel);
                 device.setOsVersion(osVersion);
@@ -131,7 +134,9 @@ public class DeviceService {
             }
         }
 
-        // No active device yet -> activate this device immediately
+        // Activate this device immediately (use ACTIVE_SHARED when a review account already holds primary ACTIVE)
+        boolean reviewerAdditionalDevice = isPlayReviewerAccount(userEmail)
+            && findPrimaryActiveDevice(userId).isPresent();
         String familyId = UUID.randomUUID().toString();
         DeviceRegistrationDoc created = new DeviceRegistrationDoc();
         created.setUserId(userId);
@@ -142,7 +147,7 @@ public class DeviceService {
         created.setAppVersion(appVersion);
         created.setAttestationStatus(attestationStatus == null ? "UNVERIFIED" : attestationStatus);
         created.setPushToken(pushToken);
-        created.setStatus("ACTIVE");
+        created.setStatus(reviewerAdditionalDevice ? "ACTIVE_SHARED" : "ACTIVE");
         created.setRefreshTokenFamilyId(familyId);
         created.setActivatedAt(Instant.now());
         deviceRepo.save(created);
@@ -277,14 +282,15 @@ public class DeviceService {
         return playReviewEnabled
             && userRepo.findById(userId).map(u -> isPlayReviewerAccount(u.getEmail())).orElse(false)
             && deviceRepo.findById(deviceId)
-                .map(d -> userId.equals(d.getUserId()) && !"REVOKED".equals(d.getStatus()))
+                .map(d -> userId.equals(d.getUserId()))
                 .orElse(false);
     }
 
     public DeviceRegistrationDoc getActiveDeviceForSession(String userId, String sessionDeviceId) {
         if (sessionDeviceId != null && !sessionDeviceId.isBlank()) {
             var exact = deviceRepo.findById(sessionDeviceId)
-                .filter(d -> userId.equals(d.getUserId()) && "ACTIVE".equals(d.getStatus()));
+                .filter(d -> userId.equals(d.getUserId())
+                    && ("ACTIVE".equals(d.getStatus()) || "ACTIVE_SHARED".equals(d.getStatus())));
             if (exact.isPresent()) {
                 return exact.get();
             }
@@ -307,6 +313,15 @@ public class DeviceService {
     }
 
     private List<DeviceRegistrationDoc> findActiveDevices(String userId) {
+        List<DeviceRegistrationDoc> history = deviceRepo.findByUserIdOrderByCreatedAtDesc(userId);
+        if (history != null && !history.isEmpty()) {
+            List<DeviceRegistrationDoc> activeFromHistory = history.stream()
+                .filter(d -> "ACTIVE".equals(d.getStatus()) || "ACTIVE_SHARED".equals(d.getStatus()))
+                .toList();
+            if (!activeFromHistory.isEmpty()) {
+                return activeFromHistory;
+            }
+        }
         List<DeviceRegistrationDoc> list = deviceRepo.findAllByUserIdAndStatusOrderByLastSeenAtDesc(userId, "ACTIVE");
         if (list != null && !list.isEmpty()) {
             return list;

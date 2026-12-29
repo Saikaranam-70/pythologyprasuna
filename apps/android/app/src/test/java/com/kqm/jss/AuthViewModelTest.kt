@@ -15,6 +15,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.*
@@ -117,5 +118,17 @@ class AuthViewModelTest {
 
         assertFalse(vm.uiState.value.needsProfileCompletion)
         assertEquals("Dr. Ananya Rao", vm.uiState.value.fullName)
+    }
+
+    @Test
+    fun `unauthenticated login screen never prefills saved reviewer or user email`() = runTest {
+        every { crypto.getAccessToken() } returns null
+        every { prefs.userEmail } returns flowOf("reviewer@pathologyprasuna.com")
+
+        val vm = AuthViewModel(repo, prefs, crypto, checker)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isAuthenticated)
+        assertEquals("", vm.uiState.value.email)
     }
 }
