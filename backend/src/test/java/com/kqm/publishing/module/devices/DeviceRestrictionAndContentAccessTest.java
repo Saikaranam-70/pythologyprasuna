@@ -106,17 +106,19 @@ class DeviceRestrictionAndContentAccessTest {
     }
 
     @Test
-    void allowsGooglePlayReviewerAccountAcrossMultipleReviewDevicesWithoutConflict() {
-        DeviceRegistrationDoc existing = new DeviceRegistrationDoc();
-        existing.setId("dev-review-1");
-        existing.setUserId("user-review");
-        existing.setInstallationIdHash("old-review-hash");
-        existing.setDeviceModel("Pixel 7 Emulator");
-        existing.setStatus("ACTIVE");
-        existing.setRefreshTokenFamilyId("fam-r1");
-        existing.setLastSeenAt(Instant.now());
+    void allowsGooglePlayReviewerAccountAcrossMultipleReviewDevicesSimultaneouslyWithoutRevokingOthers() {
+        DeviceRegistrationDoc phone1 = new DeviceRegistrationDoc();
+        phone1.setId("dev-review-1");
+        phone1.setUserId("user-review");
+        phone1.setInstallationIdHash("old-review-hash");
+        phone1.setDeviceModel("Pixel 7 Emulator");
+        phone1.setStatus("ACTIVE");
+        phone1.setRefreshTokenFamilyId("fam-r1");
+        phone1.setLastSeenAt(Instant.now());
 
-        when(deviceRepo.findByUserIdAndStatus("user-review", "ACTIVE")).thenReturn(Optional.of(existing));
+        when(deviceRepo.findByUserIdAndInstallationIdHash(eq("user-review"), any())).thenReturn(Optional.empty());
+        when(deviceRepo.findAllByUserIdAndStatusOrderByLastSeenAtDesc("user-review", "ACTIVE"))
+            .thenAnswer(inv -> List.of(phone1));
 
         var res = deviceService.registerOrVerifyDevice(
             "user-review", "reviewer@pathologyprasuna.com", "second-review-secret",
@@ -125,7 +127,8 @@ class DeviceRestrictionAndContentAccessTest {
 
         assertTrue(res.activated());
         assertFalse(res.conflictDetected());
-        assertEquals("REVOKED", existing.getStatus());
-        verify(refreshStore, times(1)).revokeFamily("fam-r1");
+        assertEquals("ACTIVE", phone1.getStatus());
+        verify(refreshStore, never()).revokeFamily("fam-r1");
+        assertTrue(deviceService.isDeviceActiveForUser("user-review", "dev-review-1"));
     }
 }

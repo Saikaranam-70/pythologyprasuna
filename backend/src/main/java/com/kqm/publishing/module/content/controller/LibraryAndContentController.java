@@ -16,9 +16,12 @@ import com.kqm.publishing.infrastructure.persistence.mongo.repository.ReadingPro
 import com.kqm.publishing.module.audit.service.AuditService;
 import com.kqm.publishing.module.books.service.BookCatalogService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
+import com.kqm.publishing.module.content.service.BookContentStorageService;
 import com.kqm.publishing.module.devices.service.DeviceService;
 import com.kqm.publishing.module.entitlements.service.EntitlementService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -45,6 +48,7 @@ public class LibraryAndContentController {
     private final RateLimitService rateLimitService;
     private final AuditService auditService;
     private final AppProperties properties;
+    private final BookContentStorageService contentStorageService;
 
     public record LibraryBookItem(
             BookCatalogService.BookDto book,
@@ -74,6 +78,23 @@ public class LibraryAndContentController {
             RateLimitService rateLimitService,
             AuditService auditService,
             AppProperties properties) {
+        this(entitlementService, deviceService, bookRepo, versionRepo, progressRepo,
+                catalogService, objectStorage, rateLimitService, auditService, properties, null);
+    }
+
+    @Autowired
+    public LibraryAndContentController(
+            EntitlementService entitlementService,
+            DeviceService deviceService,
+            BookMongoRepository bookRepo,
+            BookContentVersionMongoRepository versionRepo,
+            ReadingProgressMongoRepository progressRepo,
+            BookCatalogService catalogService,
+            ObjectStoragePort objectStorage,
+            RateLimitService rateLimitService,
+            AuditService auditService,
+            AppProperties properties,
+            ObjectProvider<BookContentStorageService> contentStorageProvider) {
         this.entitlementService = entitlementService;
         this.deviceService = deviceService;
         this.bookRepo = bookRepo;
@@ -84,6 +105,7 @@ public class LibraryAndContentController {
         this.rateLimitService = rateLimitService;
         this.auditService = auditService;
         this.properties = properties;
+        this.contentStorageService = contentStorageProvider != null ? contentStorageProvider.getIfAvailable() : null;
     }
 
     @GetMapping
@@ -127,10 +149,17 @@ public class LibraryAndContentController {
                     "Content access requires an active registered JSS mobile device.");
         }
 
-        // 3. Locate clean active content version
-        BookContentVersionDoc version = versionRepo.findByBookIdAndActiveTrue(bookId)
-                .orElseThrow(() -> AppException.notFound("CONTENT_UNAVAILABLE",
-                        "Digital edition content is not uploaded yet."));
+        // 3. Locate clean active content version (auto-provision multi-page dummy PDF
+        // for Play Review entitlements)
+        BookContentVersionDoc version = versionRepo.findByBookIdAndActiveTrue(bookId).orElse(null);
+        if (version == null && contentStorageService != null
+                && entitlementService.isReviewEntitlement(principal.userId(), bookId)) {
+            BookDoc book = bookRepo.findById(bookId).orElse(null);
+            version = contentStorageService.ensureReadablePdfVersion(book, versionRepo);
+        }
+        if (version == null) {
+            throw AppException.notFound("CONTENT_UNAVAILABLE", "Digital edition content is not uploaded yet.");
+        }
 
         if (!"CLEAN".equals(version.getMalwareScanStatus())) {
             throw AppException.forbidden("CONTENT_QUARANTINED", "Book file failed security verification.");
@@ -199,12 +228,20 @@ public class LibraryAndContentController {
         }
 
         try {
-            Path baseDir = Path.of("local-dev-storage").toAbsolutePath().normalize();
-            Path targetFile = baseDir.resolve(version.getObjectKey()).normalize();
-            if (!targetFile.startsWith(baseDir) || !Files.exists(targetFile)) {
+            byte[] bytes = null;
+            if (contentStorageService != null) {
+                BookDoc book = bookRepo.findById(bookId).orElse(null);
+                bytes = contentStorageService.loadOrRecoverContent(book, version);
+            } else {
+                Path baseDir = Path.of("local-dev-storage").toAbsolutePath().normalize();
+                Path targetFile = baseDir.resolve(version.getObjectKey()).normalize();
+                if (targetFile.startsWith(baseDir) && Files.exists(targetFile)) {
+                    bytes = Files.readAllBytes(targetFile);
+                }
+            }
+            if (bytes == null || bytes.length == 0) {
                 throw AppException.notFound("CONTENT_FILE_MISSING", "Sample book asset not found on disk.");
             }
-            byte[] bytes = Files.readAllBytes(targetFile);
             MediaType type = "PDF".equalsIgnoreCase(version.getFormat())
                     ? MediaType.APPLICATION_PDF
                     : MediaType.parseMediaType("application/epub+zip");

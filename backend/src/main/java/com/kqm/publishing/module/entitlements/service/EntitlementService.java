@@ -54,6 +54,12 @@ public class EntitlementService {
         return entitlementRepo.findByUserIdAndBookIdAndStatus(userId, bookId, "ACTIVE").isPresent();
     }
 
+    public boolean isReviewEntitlement(String userId, String bookId) {
+        return entitlementRepo.findByUserIdAndBookIdAndStatus(userId, bookId, "ACTIVE")
+            .map(e -> "PLAY_REVIEW_PURCHASE".equals(e.getSourceType()) || "PLAY_REVIEW_DEMO".equals(e.getSourceType()))
+            .orElse(false);
+    }
+
     public List<EntitlementDoc> getUserActiveEntitlements(String userId) {
         return entitlementRepo.findByUserIdAndStatus(userId, "ACTIVE");
     }

@@ -5,8 +5,10 @@ import com.kqm.publishing.infrastructure.persistence.mongo.document.*;
 import com.kqm.publishing.infrastructure.persistence.mongo.repository.*;
 import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
 import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
+import com.kqm.publishing.module.content.service.BookContentStorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -60,6 +62,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final CloudinaryImageService cloudinaryImageService;
     private final PdfLogoWatermarkService pdfLogoWatermarkService;
+    private final BookContentStorageService contentStorageService;
 
     @Value("${app.bootstrap.sample-customer-email:7095835048@jss.demo}")
     private String sampleCustomerEmail;
@@ -86,7 +89,8 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         AdminMongoRepository adminRepo,
         PasswordEncoder passwordEncoder,
         CloudinaryImageService cloudinaryImageService,
-        PdfLogoWatermarkService pdfLogoWatermarkService
+        PdfLogoWatermarkService pdfLogoWatermarkService,
+        ObjectProvider<BookContentStorageService> contentStorageProvider
     ) {
         this.categoryRepo = categoryRepo;
         this.authorRepo = authorRepo;
@@ -104,6 +108,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         this.passwordEncoder = passwordEncoder;
         this.cloudinaryImageService = cloudinaryImageService;
         this.pdfLogoWatermarkService = pdfLogoWatermarkService;
+        this.contentStorageService = contentStorageProvider.getIfAvailable();
     }
 
     @Override
@@ -383,9 +388,13 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         byte[] pdfBytes = pdfLogoWatermarkService.applyBackgroundLogoWatermark(
             buildValidPdfBytes(title, "Dr. Siva Kumar, MBBS, MD (Pathology)", pages)
         );
-        Path pdfFile = Path.of("local-dev-storage").resolve(pdfObjectKey).toAbsolutePath().normalize();
-        Files.createDirectories(pdfFile.getParent());
-        Files.write(pdfFile, pdfBytes);
+        if (contentStorageService != null) {
+            contentStorageService.saveContent(pdfObjectKey, pdfBytes, "application/pdf");
+        } else {
+            Path pdfFile = Path.of("local-dev-storage").resolve(pdfObjectKey).toAbsolutePath().normalize();
+            Files.createDirectories(pdfFile.getParent());
+            Files.write(pdfFile, pdfBytes);
+        }
 
         BookDoc book = bookRepo.findBySlug(slug).orElseGet(BookDoc::new);
         book.setSlug(slug);
@@ -444,7 +453,7 @@ public class DevSampleDataSeeder implements CommandLineRunner {
         ver.setBookId(book.getId());
         ver.setVersionNumber(1);
         ver.setFormat("PDF");
-        ver.setStorageProvider("local-dev");
+        ver.setStorageProvider("gridfs-mongo");
         ver.setPrivateBucket("local-dev-storage");
         ver.setObjectKey(pdfObjectKey);
         ver.setSizeBytes(pdfBytes.length);

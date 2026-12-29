@@ -75,9 +75,9 @@ app:
     admin-email: ${ADMIN_EMAIL:pathologyprasuna@gmail.com}
   play-review:
     enabled: ${PLAY_REVIEW_ENABLED:true}
-    email: ${PLAY_REVIEW_EMAIL:reviewer@pathologyprasuna.com}
+    email: ${PLAY_REVIEW_EMAIL:reviewer@pathologyprasuna.com,playreview@pathologyprasuna.com}
     otp: ${PLAY_REVIEW_OTP:482910}
-    books-limit: ${PLAY_REVIEW_BOOKS_LIMIT:3}
+    books-limit: ${PLAY_REVIEW_BOOKS_LIMIT:4}
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}

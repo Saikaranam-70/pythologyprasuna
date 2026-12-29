@@ -10,12 +10,14 @@ import com.kqm.publishing.module.books.service.BookCatalogService;
 import com.kqm.publishing.module.content.adapter.CloudinaryImageService;
 import com.kqm.publishing.module.content.adapter.PdfLogoWatermarkService;
 import com.kqm.publishing.module.content.port.ObjectStoragePort;
+import com.kqm.publishing.module.content.service.BookContentStorageService;
 import com.kqm.publishing.module.devices.service.DeviceService;
 import com.kqm.publishing.module.notifications.service.NotificationService;
 import com.kqm.publishing.module.orders.service.OrderPaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -52,6 +54,7 @@ public class AdminController {
     private final ObjectStoragePort objectStorage;
     private final CloudinaryImageService cloudinaryImageService;
     private final PdfLogoWatermarkService pdfLogoWatermarkService;
+    private final BookContentStorageService contentStorageService;
     private final AuditService auditService;
 
     public AdminController(
@@ -75,6 +78,7 @@ public class AdminController {
         ObjectStoragePort objectStorage,
         CloudinaryImageService cloudinaryImageService,
         PdfLogoWatermarkService pdfLogoWatermarkService,
+        ObjectProvider<BookContentStorageService> contentStorageProvider,
         AuditService auditService
     ) {
         this.bookRepo = bookRepo;
@@ -97,6 +101,7 @@ public class AdminController {
         this.objectStorage = objectStorage;
         this.cloudinaryImageService = cloudinaryImageService;
         this.pdfLogoWatermarkService = pdfLogoWatermarkService;
+        this.contentStorageService = contentStorageProvider.getIfAvailable();
         this.auditService = auditService;
     }
 
@@ -328,12 +333,16 @@ public class AdminController {
                     resolvedPages = watermarked.pageCount();
                 }
             }
-            Path baseDir = Path.of("local-dev-storage").toAbsolutePath().normalize();
-            Path target = baseDir.resolve(key).normalize();
-            Files.createDirectories(target.getParent());
-            Files.write(target, bytes);
+            String ct = "PDF".equals(normalizedFormat) ? "application/pdf" : "application/epub+zip";
+            if (contentStorageService != null) {
+                contentStorageService.saveContent(key, bytes, ct);
+            } else {
+                Path baseDir = Path.of("local-dev-storage").toAbsolutePath().normalize();
+                Path target = baseDir.resolve(key).normalize();
+                Files.createDirectories(target.getParent());
+                Files.write(target, bytes);
+            }
             if (objectStorage.isExternalStorageConfigured()) {
-                String ct = "PDF".equals(normalizedFormat) ? "application/pdf" : "application/epub+zip";
                 objectStorage.putPrivateObject(key, new java.io.ByteArrayInputStream(bytes), bytes.length, ct);
             }
             versionRepo.findByBookIdAndActiveTrue(bookId).ifPresent(prev -> {
@@ -345,6 +354,7 @@ public class AdminController {
             version.setBookId(bookId);
             version.setVersionNumber(1);
             version.setFormat(normalizedFormat);
+            version.setStorageProvider(objectStorage.isExternalStorageConfigured() ? "s3" : "gridfs-mongo");
             version.setObjectKey(key);
             version.setSizeBytes(bytes.length);
             version.setPageCount(resolvedPages);

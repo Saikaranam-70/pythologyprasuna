@@ -82,7 +82,7 @@ public class DeviceController {
 
     @GetMapping("/current")
     public ApiResponse<Map<String, Object>> current(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
-        DeviceRegistrationDoc active = deviceRepo.findByUserIdAndStatus(principal.userId(), "ACTIVE").orElse(null);
+        DeviceRegistrationDoc active = deviceService.getActiveDeviceForSession(principal.userId(), principal.deviceId());
         List<DeviceReplacementRequestDoc> requests = replacementRepo.findByUserIdOrderByCreatedAtDesc(principal.userId());
         return ApiResponse.ok(Map.of(
             "activeDevice", active == null ? Map.of() : active,
@@ -119,13 +119,7 @@ public class DeviceController {
         @RequestBody Map<String, String> body
     ) {
         String pushToken = body != null ? body.get("pushToken") : null;
-        if (pushToken != null && !pushToken.isBlank()) {
-            deviceRepo.findByUserIdAndStatus(principal.userId(), "ACTIVE").ifPresent(active -> {
-                active.setPushToken(pushToken.trim());
-                active.setUpdatedAt(java.time.Instant.now());
-                deviceRepo.save(active);
-            });
-        }
-        return ApiResponse.ok(Map.of("updated", pushToken != null && !pushToken.isBlank()));
+        boolean updated = deviceService.updatePushToken(principal.userId(), principal.deviceId(), pushToken);
+        return ApiResponse.ok(Map.of("updated", updated));
     }
 }

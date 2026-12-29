@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -34,8 +35,8 @@ public class DeviceService {
     @Value("${app.play-review.enabled:true}")
     private boolean playReviewEnabled = true;
 
-    @Value("${app.play-review.email:reviewer@pathologyprasuna.com}")
-    private String playReviewEmail = "reviewer@pathologyprasuna.com";
+    @Value("${app.play-review.email:reviewer@pathologyprasuna.com,playreview@pathologyprasuna.com}")
+    private String playReviewEmail = "reviewer@pathologyprasuna.com,playreview@pathologyprasuna.com";
 
     public record RegisterDeviceResult(
         boolean activated,
@@ -79,24 +80,48 @@ public class DeviceService {
     ) {
         String installHash = HmacUtil.sha256Hex(userId + ":" + installationSecret);
 
-        var existingActiveOpt = deviceRepo.findByUserIdAndStatus(userId, "ACTIVE");
-        if (existingActiveOpt.isPresent()) {
-            DeviceRegistrationDoc active = existingActiveOpt.get();
-            if (active.getInstallationIdHash().equals(installHash)) {
-                active.setLastSeenAt(Instant.now());
-                active.setUpdatedAt(Instant.now());
-                if (pushToken != null && !pushToken.isBlank()) active.setPushToken(pushToken);
-                if (appVersion != null) active.setAppVersion(appVersion);
-                deviceRepo.save(active);
+        if (isPlayReviewerAccount(userEmail)) {
+            var existingForThisMobile = deviceRepo.findByUserIdAndInstallationIdHash(userId, installHash);
+            if (existingForThisMobile.isPresent()) {
+                DeviceRegistrationDoc device = existingForThisMobile.get();
+                device.setStatus("ACTIVE");
+                device.setPlatform(platform);
+                device.setDeviceModel(deviceModel);
+                device.setOsVersion(osVersion);
+                device.setAppVersion(appVersion);
+                if (device.getRefreshTokenFamilyId() == null || device.getRefreshTokenFamilyId().isBlank()) {
+                    device.setRefreshTokenFamilyId(UUID.randomUUID().toString());
+                }
+                if (pushToken != null && !pushToken.isBlank()) device.setPushToken(pushToken);
+                device.setLastSeenAt(Instant.now());
+                device.setUpdatedAt(Instant.now());
+                deviceRepo.save(device);
 
-                String access = jwtService.issueCustomerAccessToken(userId, userEmail, active.getId());
+                String access = jwtService.issueCustomerAccessToken(userId, userEmail, device.getId());
                 String refresh = refreshStore.issueRefreshToken(
-                    userId, userEmail, "CUSTOMER", active.getId(), active.getRefreshTokenFamilyId()
+                    userId, userEmail, "CUSTOMER", device.getId(), device.getRefreshTokenFamilyId()
                 );
-                return new RegisterDeviceResult(true, false, active.getId(), access, refresh, null, null);
+                return new RegisterDeviceResult(true, false, device.getId(), access, refresh, null, null);
             }
+            // Fall through cleanly without revoking any other logged-in review mobile
+        } else {
+            var existingActiveOpt = findPrimaryActiveDevice(userId);
+            if (existingActiveOpt.isPresent()) {
+                DeviceRegistrationDoc active = existingActiveOpt.get();
+                if (active.getInstallationIdHash().equals(installHash)) {
+                    active.setLastSeenAt(Instant.now());
+                    active.setUpdatedAt(Instant.now());
+                    if (pushToken != null && !pushToken.isBlank()) active.setPushToken(pushToken);
+                    if (appVersion != null) active.setAppVersion(appVersion);
+                    deviceRepo.save(active);
 
-            if (!isPlayReviewerAccount(userEmail)) {
+                    String access = jwtService.issueCustomerAccessToken(userId, userEmail, active.getId());
+                    String refresh = refreshStore.issueRefreshToken(
+                        userId, userEmail, "CUSTOMER", active.getId(), active.getRefreshTokenFamilyId()
+                    );
+                    return new RegisterDeviceResult(true, false, active.getId(), access, refresh, null, null);
+                }
+
                 // Different installation detected while an ACTIVE device already exists
                 auditService.record("USER", userId, clientIp, "DEVICE_LIMIT_CONFLICT", "DEVICE", active.getId(),
                     "Attempted login from " + deviceModel + " (" + platform + ")");
@@ -104,14 +129,6 @@ public class DeviceService {
                     false, true, null, null, null, active.getDeviceModel(), active.getLastSeenAt()
                 );
             }
-
-            // Allow Google Play review devices to seamlessly rotate without triggering a device lock conflict
-            active.setStatus("REVOKED");
-            active.setRevokedAt(Instant.now());
-            active.setRevokedReason("Rotated by Play Review test device " + deviceModel);
-            active.setUpdatedAt(Instant.now());
-            deviceRepo.save(active);
-            refreshStore.revokeFamily(active.getRefreshTokenFamilyId());
         }
 
         // No active device yet -> activate this device immediately
@@ -152,7 +169,7 @@ public class DeviceService {
         String reason,
         String clientIp
     ) {
-        DeviceRegistrationDoc existingActive = deviceRepo.findByUserIdAndStatus(userId, "ACTIVE").orElse(null);
+        DeviceRegistrationDoc existingActive = findPrimaryActiveDevice(userId).orElse(null);
         String requestedHash = HmacUtil.sha256Hex(userId + ":" + installationSecret);
 
         DeviceRegistrationDoc pendingDevice = new DeviceRegistrationDoc();
@@ -201,14 +218,14 @@ public class DeviceService {
         }
 
         if ("APPROVED".equals(decision)) {
-            // 1. Revoke existing active device & invalidate all its refresh tokens
-            deviceRepo.findByUserIdAndStatus(req.getUserId(), "ACTIVE").ifPresent(oldDevice -> {
+            // 1. Revoke existing active devices & invalidate all their refresh tokens
+            for (DeviceRegistrationDoc oldDevice : findActiveDevices(req.getUserId())) {
                 oldDevice.setStatus("REVOKED");
                 oldDevice.setRevokedAt(Instant.now());
                 oldDevice.setRevokedReason("Replaced by approved request " + req.getId());
                 deviceRepo.save(oldDevice);
                 refreshStore.revokeFamily(oldDevice.getRefreshTokenFamilyId());
-            });
+            }
 
             // 2. Activate requested device
             DeviceRegistrationDoc newDevice = deviceRepo.findById(req.getRequestedDeviceId())
@@ -252,15 +269,54 @@ public class DeviceService {
 
     public boolean isDeviceActiveForUser(String userId, String deviceId) {
         if (deviceId == null || deviceId.isBlank()) return false;
-        boolean matchesActive = deviceRepo.findByUserIdAndStatus(userId, "ACTIVE")
-            .map(d -> d.getId().equals(deviceId))
-            .orElse(false);
+        boolean matchesActive = findActiveDevices(userId).stream()
+            .anyMatch(d -> d.getId().equals(deviceId));
         if (matchesActive) {
             return true;
         }
         return playReviewEnabled
             && userRepo.findById(userId).map(u -> isPlayReviewerAccount(u.getEmail())).orElse(false)
-            && deviceRepo.findById(deviceId).map(d -> userId.equals(d.getUserId())).orElse(false);
+            && deviceRepo.findById(deviceId)
+                .map(d -> userId.equals(d.getUserId()) && !"REVOKED".equals(d.getStatus()))
+                .orElse(false);
+    }
+
+    public DeviceRegistrationDoc getActiveDeviceForSession(String userId, String sessionDeviceId) {
+        if (sessionDeviceId != null && !sessionDeviceId.isBlank()) {
+            var exact = deviceRepo.findById(sessionDeviceId)
+                .filter(d -> userId.equals(d.getUserId()) && "ACTIVE".equals(d.getStatus()));
+            if (exact.isPresent()) {
+                return exact.get();
+            }
+        }
+        return findPrimaryActiveDevice(userId).orElse(null);
+    }
+
+    public boolean updatePushToken(String userId, String sessionDeviceId, String pushToken) {
+        if (pushToken == null || pushToken.isBlank()) {
+            return false;
+        }
+        DeviceRegistrationDoc target = getActiveDeviceForSession(userId, sessionDeviceId);
+        if (target == null) {
+            return false;
+        }
+        target.setPushToken(pushToken.trim());
+        target.setUpdatedAt(Instant.now());
+        deviceRepo.save(target);
+        return true;
+    }
+
+    private List<DeviceRegistrationDoc> findActiveDevices(String userId) {
+        List<DeviceRegistrationDoc> list = deviceRepo.findAllByUserIdAndStatusOrderByLastSeenAtDesc(userId, "ACTIVE");
+        if (list != null && !list.isEmpty()) {
+            return list;
+        }
+        return deviceRepo.findByUserIdAndStatus(userId, "ACTIVE").map(List::of).orElse(List.of());
+    }
+
+    private Optional<DeviceRegistrationDoc> findPrimaryActiveDevice(String userId) {
+        List<DeviceRegistrationDoc> list = findActiveDevices(userId);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
     }
 
     public List<DeviceRegistrationDoc> getDeviceHistory(String userId) {
@@ -271,8 +327,13 @@ public class DeviceService {
         if (!playReviewEnabled || rawEmail == null || playReviewEmail == null || playReviewEmail.isBlank()) {
             return false;
         }
-        return rawEmail.trim().toLowerCase(Locale.ROOT)
-            .equals(playReviewEmail.trim().toLowerCase(Locale.ROOT));
+        String target = rawEmail.trim().toLowerCase(Locale.ROOT);
+        for (String candidate : playReviewEmail.split(",")) {
+            if (target.equals(candidate.trim().toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void notifyUserDeviceDecision(String userId, String subject, String message) {

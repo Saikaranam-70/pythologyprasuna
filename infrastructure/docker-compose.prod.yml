@@ -40,6 +40,8 @@ services:
       MAIL_SMTP_AUTH: "true"
       MAIL_STARTTLS: "true"
       MAIL_FROM: noreply@pathologyprasunna.com
+    volumes:
+      - kqm_storage_prod:/app/local-dev-storage
     restart: always
 
   website:
@@ -80,3 +82,4 @@ services:
 
 volumes:
   kqm_redis_prod:
+  kqm_storage_prod:
