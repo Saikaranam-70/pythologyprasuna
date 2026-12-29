@@ -137,6 +137,10 @@ class DeviceRestrictionAndContentAccessTest {
         assertFalse(saved.isEmpty());
         assertEquals("ACTIVE_SHARED", saved.get(0).getStatus());
         verify(refreshStore, never()).revokeFamily("fam-r1");
+        when(deviceRepo.findByUserIdOrderByCreatedAtDesc("user-review")).thenReturn(List.of(phone1, saved.get(0)));
         assertTrue(deviceService.isDeviceActiveForUser("user-review", "dev-review-1"));
+        assertTrue(deviceService.isDeviceActiveForUser("user-review", saved.get(0).getId()));
+        saved.get(0).setStatus("REVOKED");
+        assertFalse(deviceService.isDeviceActiveForUser("user-review", saved.get(0).getId()));
     }
 }

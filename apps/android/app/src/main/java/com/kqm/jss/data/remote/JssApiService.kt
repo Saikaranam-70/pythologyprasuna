@@ -12,7 +12,7 @@ interface JssApiService {
     suspend fun verifyOtp(@Body body: OtpVerifyDto): ApiEnvelope<AuthTokenBundleDto>
 
     @POST("devices/register")
-    suspend fun registerDevice(@Body body: RegisterDeviceDto): Response<ApiEnvelope<RegisterDeviceResultDto>>
+    suspend fun registerDevice(@Header("Authorization") authorization: String, @Body body: RegisterDeviceDto): Response<ApiEnvelope<RegisterDeviceResultDto>>
 
     @POST("devices/replacement-requests")
     suspend fun submitReplacement(@Body body: ReplacementRequestSubmitDto): ApiEnvelope<ReplacementRequestItemDto>

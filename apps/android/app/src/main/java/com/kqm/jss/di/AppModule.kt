@@ -18,6 +18,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.Authenticator
 import okhttp3.CertificatePinner
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -38,9 +39,13 @@ object AppModule {
     @Provides
     @Singleton
     fun provideOkHttpClient(crypto: CryptoKeystoreManager): OkHttpClient {
+        val api = BuildConfig.API_BASE_URL.toHttpUrl()
+        fun isApi(request: Request) = request.url.let {
+            it.scheme == api.scheme && it.host == api.host && it.port == api.port
+        }
         val authInterceptor = Interceptor { chain ->
             val token = crypto.getAccessToken()
-            val req = if (!token.isNullOrBlank()) {
+            val req = if (isApi(chain.request()) && chain.request().header("Authorization") == null && !token.isNullOrBlank()) {
                 chain.request().newBuilder()
                     .addHeader("Authorization", "Bearer $token")
                     .build()
@@ -57,7 +62,7 @@ object AppModule {
 
         val tokenAuthenticator = Authenticator { _, response ->
             val path = response.request.url.encodedPath
-            if (path.contains("/auth/") || response.priorResponse != null) {
+            if (!isApi(response.request) || path.contains("/auth/") || path.endsWith("/devices/register") || response.priorResponse != null) {
                 return@Authenticator null
             }
             synchronized(refreshLock) {

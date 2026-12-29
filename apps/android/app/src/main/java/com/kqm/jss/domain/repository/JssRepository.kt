@@ -57,11 +57,10 @@ class JssRepository @Inject constructor(
             if (!authRes.success || authRes.data == null) {
                 return AuthOutcome.Error(authRes.error?.message ?: "OTP verification failed")
             }
-            crypto.saveTokens(authRes.data.accessToken, authRes.data.refreshToken)
-
             val installSecret = crypto.getOrCreateInstallationSecret()
             val report = integrityChecker.evaluateDeviceIntegrity()
             val regResponse = api.registerDevice(
+                "Bearer ${authRes.data.accessToken}",
                 RegisterDeviceDto(
                     installationSecret = installSecret,
                     platform = "ANDROID",
@@ -73,6 +72,8 @@ class JssRepository @Inject constructor(
             )
 
             if (regResponse.code() == 409) {
+                // The replacement request needs an account token before a device can be bound.
+                crypto.saveTokens(authRes.data.accessToken, authRes.data.refreshToken)
                 val parsedConflict = regResponse.errorBody()?.string()?.let { json ->
                     runCatching {
                         val type = object : TypeToken<ApiEnvelope<RegisterDeviceResultDto>>() {}.type
@@ -88,10 +89,12 @@ class JssRepository @Inject constructor(
             val body = regResponse.body()
             if (regResponse.isSuccessful && body?.success == true && body.data?.activated == true) {
                 val data = body.data
-                if (data.deviceAccessToken != null && data.deviceRefreshToken != null) {
-                    crypto.saveTokens(data.deviceAccessToken, data.deviceRefreshToken)
+                val deviceId = data.deviceId
+                if (deviceId.isNullOrBlank() || data.deviceAccessToken.isNullOrBlank() ||
+                    data.deviceRefreshToken.isNullOrBlank()) {
+                    error("Device registration incomplete. Please sign in again.")
                 }
-                val deviceId = data.deviceId ?: ""
+                crypto.saveTokens(data.deviceAccessToken, data.deviceRefreshToken)
                 prefs.saveSessionMeta(authRes.data.email, deviceId)
                 AuthOutcome.Authenticated(deviceId, authRes.data.profileCompleted)
             } else {
@@ -244,7 +247,11 @@ class JssRepository @Inject constructor(
     suspend fun fetchProtectedBookBytes(bookId: String): Result<Pair<String, ByteArray>> = withContext(Dispatchers.IO) {
         runCatching {
             val cached = crypto.readEncryptedBook(bookId)
-            val access = api.requestContentAccess(bookId)
+            val access = try {
+                api.requestContentAccess(bookId)
+            } catch (ex: HttpException) {
+                error(friendlyError(ex))
+            }
             if (!access.success || access.data == null) {
                 error(access.error?.message ?: "Entitlement or active device verification failed")
             }

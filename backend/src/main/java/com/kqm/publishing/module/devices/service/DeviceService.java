@@ -274,16 +274,8 @@ public class DeviceService {
 
     public boolean isDeviceActiveForUser(String userId, String deviceId) {
         if (deviceId == null || deviceId.isBlank()) return false;
-        boolean matchesActive = findActiveDevices(userId).stream()
+        return findActiveDevices(userId).stream()
             .anyMatch(d -> d.getId().equals(deviceId));
-        if (matchesActive) {
-            return true;
-        }
-        return playReviewEnabled
-            && userRepo.findById(userId).map(u -> isPlayReviewerAccount(u.getEmail())).orElse(false)
-            && deviceRepo.findById(deviceId)
-                .map(d -> userId.equals(d.getUserId()))
-                .orElse(false);
     }
 
     public DeviceRegistrationDoc getActiveDeviceForSession(String userId, String sessionDeviceId) {

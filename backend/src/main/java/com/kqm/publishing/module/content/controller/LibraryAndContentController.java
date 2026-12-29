@@ -1,6 +1,8 @@
 package com.kqm.publishing.module.content.controller;
 
 import com.kqm.publishing.common.api.ApiResponse;
+import com.kqm.publishing.module.content.service.SampleEdition;
+import com.kqm.publishing.module.auth.service.PlayReviewAccountService;
 import com.kqm.publishing.common.config.AppProperties;
 import com.kqm.publishing.common.exception.AppException;
 import com.kqm.publishing.common.security.AuthenticatedPrincipal;
@@ -108,8 +110,14 @@ public class LibraryAndContentController {
         this.contentStorageService = contentStorageProvider != null ? contentStorageProvider.getIfAvailable() : null;
     }
 
+    @Autowired(required = false)
+    private PlayReviewAccountService demoAccounts;
+
     @GetMapping
     public ApiResponse<List<LibraryBookItem>> myLibrary(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
+        if (demoAccounts != null && demoAccounts.isReviewerEmail(principal.email())) {
+            demoAccounts.ensureSamples(principal.userId());
+        }
         List<EntitlementDoc> active = entitlementService.getUserActiveEntitlements(principal.userId());
         List<LibraryBookItem> items = active.stream()
                 .map(e -> {
@@ -143,20 +151,13 @@ public class LibraryAndContentController {
                     "You do not hold an active purchase entitlement for this book.");
         }
 
-        // 2. Verify session belongs to the ONE active mobile device
+        // 2. Verify session belongs to an active mobile device
         if (!deviceService.isDeviceActiveForUser(principal.userId(), principal.deviceId())) {
             throw AppException.forbidden("DEVICE_NOT_ACTIVE",
                     "Content access requires an active registered JSS mobile device.");
         }
 
-        // 3. Locate clean active content version (auto-provision multi-page dummy PDF
-        // for Play Review entitlements)
         BookContentVersionDoc version = versionRepo.findByBookIdAndActiveTrue(bookId).orElse(null);
-        if (version == null && contentStorageService != null
-                && entitlementService.isReviewEntitlement(principal.userId(), bookId)) {
-            BookDoc book = bookRepo.findById(bookId).orElse(null);
-            version = contentStorageService.ensureReadablePdfVersion(book, versionRepo);
-        }
         if (version == null) {
             throw AppException.notFound("CONTENT_UNAVAILABLE", "Digital edition content is not uploaded yet.");
         }
@@ -167,7 +168,7 @@ public class LibraryAndContentController {
 
         Duration ttl = Duration.ofSeconds(properties.storage().presignTtlSeconds());
         Instant expiresAt = Instant.now().plus(ttl);
-        String signedUrl = objectStorage.generatePrivateDownloadUrl(version.getObjectKey(), ttl);
+        String signedUrl = serverHosted(version) ? null : objectStorage.generatePrivateDownloadUrl(version.getObjectKey(), ttl);
         if (signedUrl == null || signedUrl.contains("/private-signed-unavailable/")) {
             long expEpoch = expiresAt.getEpochSecond();
             String sig = HmacUtil.hmacSha256Hex(
@@ -196,16 +197,18 @@ public class LibraryAndContentController {
                 version.getTocJson()));
     }
 
+    private static boolean serverHosted(BookContentVersionDoc version) {
+        return SampleEdition.PROVIDER.equals(version.getStorageProvider())
+                || "gridfs-mongo".equals(version.getStorageProvider());
+    }
+
     @GetMapping("/{bookId}/dev-content")
     public ResponseEntity<Resource> streamLocalDevContent(
             @AuthenticationPrincipal AuthenticatedPrincipal principal,
             @PathVariable String bookId,
             @RequestParam("exp") long expEpoch,
             @RequestParam("sig") String sig) {
-        if (objectStorage.isExternalStorageConfigured()) {
-            throw AppException.forbidden("DEV_STREAM_DISABLED",
-                    "Use object storage signed URLs when S3 is configured.");
-        }
+
         if (Instant.now().getEpochSecond() > expEpoch) {
             throw AppException.unauthorized("TOKEN_EXPIRED", "Content access link has expired.");
         }
@@ -222,6 +225,9 @@ public class LibraryAndContentController {
             throw AppException.forbidden("CONTENT_QUARANTINED", "Book file failed security verification.");
         }
 
+        if (!serverHosted(version) && objectStorage.isExternalStorageConfigured()) {
+            throw AppException.forbidden("DEV_STREAM_DISABLED", "Use the signed storage URL.");
+        }
         String payloadToSign = principal.userId() + ":" + bookId + ":" + version.getObjectKey() + ":" + expEpoch;
         if (!HmacUtil.verifyHmacSha256Hex(payloadToSign, properties.security().jwtSecret(), sig)) {
             throw AppException.unauthorized("INVALID_SIGNATURE", "Invalid content access signature.");
@@ -229,7 +235,9 @@ public class LibraryAndContentController {
 
         try {
             byte[] bytes = null;
-            if (contentStorageService != null) {
+            if (SampleEdition.PROVIDER.equals(version.getStorageProvider())) {
+                bytes = SampleEdition.read(version);
+            } else if (contentStorageService != null) {
                 BookDoc book = bookRepo.findById(bookId).orElse(null);
                 bytes = contentStorageService.loadOrRecoverContent(book, version);
             } else {

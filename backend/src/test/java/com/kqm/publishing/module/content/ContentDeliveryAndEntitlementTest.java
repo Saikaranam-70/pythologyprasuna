@@ -100,4 +100,32 @@ class ContentDeliveryAndEntitlementTest {
         assertEquals("https://signed.example/books/book-1/v1.epub?exp=300", res.data().signedUrl());
         verify(auditService, times(1)).record(eq("USER"), eq("user-1"), eq("127.0.0.1"), eq("CONTENT_ACCESSED"), eq("BOOK"), eq("book-1"), any());
     }
+
+    @Test
+    void signedSampleUsesServerEvenWithS3AndChecksDeviceAgain() throws Exception {
+        var principal = new AuthenticatedPrincipal("demo", "demo@example.org", "CUSTOMER", "tablet", List.of());
+        var http = new org.springframework.mock.web.MockHttpServletRequest();
+        var version = new BookContentVersionDoc();
+        String id = "jss-sample-general-pathology-cellular-injury";
+        version.setBookId(id);
+        version.setStorageProvider("bundled-sample");
+        version.setObjectKey("samples/general-pathology-cellular-injury.pdf");
+        version.setFormat("PDF");
+        when(objectStorage.isExternalStorageConfigured()).thenReturn(true);
+        when(versionRepo.findByBookIdAndActiveTrue(id)).thenReturn(Optional.of(version));
+        when(entitlementService.hasActiveEntitlement("demo", id)).thenReturn(true);
+        when(deviceService.isDeviceActiveForUser("demo", "tablet")).thenReturn(true);
+        var token = controller.requestContentAccess(principal, id, http).data();
+        var query = org.springframework.web.util.UriComponentsBuilder.fromUriString(token.signedUrl())
+                .build().getQueryParams();
+        long exp = Long.parseLong(query.getFirst("exp"));
+        String sig = query.getFirst("sig");
+        var body = controller.streamLocalDevContent(principal, id, exp, sig).getBody();
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(body.getContentAsByteArray())) {
+            assertEquals(4, pdf.getNumberOfPages());
+        }
+        verify(objectStorage, never()).generatePrivateDownloadUrl(any(), any());
+        when(deviceService.isDeviceActiveForUser("demo", "tablet")).thenReturn(false);
+        assertThrows(AppException.class, () -> controller.streamLocalDevContent(principal, id, exp, sig));
+    }
 }

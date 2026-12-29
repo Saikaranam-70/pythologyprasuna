@@ -107,7 +107,6 @@ public class AuthService {
         rateLimitService.checkLimit("otp-req:" + clientIp, 60, Duration.ofMinutes(10));
 
         if (playReviewAccountService != null && playReviewAccountService.isReviewerEmail(email)) {
-            playReviewAccountService.ensureReviewerUserAndEntitlements(email);
             return;
         }
 
@@ -139,7 +138,7 @@ public class AuthService {
 
         if (playReviewAccountService != null && playReviewAccountService.isReviewerEmail(email)) {
             playReviewAccountService.verifyReviewerOtp(otp);
-            playReviewAccountService.ensureReviewerUserAndEntitlements(email);
+            playReviewAccountService.ensureReviewerUser(email);
         } else {
             otpStore.verifyAndConsumeOtp(email, otp);
         }
