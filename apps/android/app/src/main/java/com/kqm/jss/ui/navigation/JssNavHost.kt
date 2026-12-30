@@ -58,6 +58,24 @@ fun JssNavHost(
     ) {
         notificationsVm.refreshPermissionState()
     }
+    var confirmLogout by remember { mutableStateOf(false) }
+    if (confirmLogout) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmLogout = false },
+            title = { Text("Sign out of JSS?") },
+            text = { Text("This removes downloads, notes and bookmarks from this device. Notes and bookmarks are not backed up. Copy anything you need first.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmLogout = false
+                    authVm.logout()
+                    navController.navigate("login") { popUpTo(0) { inclusive = true } }
+                }) { Text("Sign out and clear") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmLogout = false }) { Text("Cancel") }
+            }
+        )
+    }
     var askedNotificationPermissionThisSession by remember { mutableStateOf(false) }
 
     val backStack by navController.currentBackStackEntryAsState()
@@ -89,6 +107,14 @@ fun JssNavHost(
     }
 
     LaunchedEffect(authState.isAuthenticated, authState.needsProfileCompletion) {
+        if (!authState.isAuthenticated) {
+            if (currentRoute == "account_deletion") {
+                navController.navigate("login") { popUpTo(0) { inclusive = true } }
+            }
+            readerVm.resetSession()
+            catalogVm.resetSession()
+            notificationsVm.resetOnLogout()
+        }
         if (authState.isAuthenticated) {
             if (catalogState.allBooks.isEmpty() && !catalogState.isLoading) {
                 catalogVm.refreshCatalog()
@@ -300,7 +326,8 @@ fun JssNavHost(
                         readerVm.openBook(libBook)
                         navController.navigate("reader")
                     },
-                    onSubmitReview = catalogVm::submitBookReview
+                    onSubmitReview = catalogVm::submitBookReview,
+                    onReviewAction = catalogVm::reviewAction
                 )
             }
             composable("library") {
@@ -349,7 +376,10 @@ fun JssNavHost(
                 )
             }
             composable("bookmarks") {
-                BookmarksScreen(allBookmarks, onBack = { navController.popBackStack() })
+                BookmarksScreen(allBookmarks, libraryBooks, onOpen = { book ->
+                    readerVm.openBook(book)
+                    navController.navigate("reader")
+                }, onBack = { navController.popBackStack() })
             }
             composable("history") {
                 ReadingHistoryScreen(
@@ -392,11 +422,7 @@ fun JssNavHost(
                     themeMode = themeMode,
                     onToggleTheme = onToggleTheme,
                     onNavigate = { route -> navController.navigate(route) },
-                    onLogout = {
-                        notificationsVm.resetOnLogout()
-                        authVm.logout()
-                        navController.navigate("login") { popUpTo(0) { inclusive = true } }
-                    }
+                    onLogout = { confirmLogout = true }
                 )
             }
             composable("devices") {
@@ -411,12 +437,12 @@ fun JssNavHost(
             composable("privacy_policy") {
                 LegalDocumentScreen(
                     title = "Privacy Policy",
-                    subtitle = "Effective for JSS Mobile Application & Knowledge of Quantum Medicine (pathologyprasunna.com)",
+                    subtitle = "Effective for JSS Mobile Application & Knowledge of Quantum Medicine (pathologyprasuna.com)",
                     sections = listOf(
-                        "1. Data We Collect" to "We collect your verified email or phone identifier for OTP login, installation device identifiers for 1-active-device licensing, and reading progress, bookmarks, and notes synced to your account.",
+                        "1. Data We Collect" to "We use your name, email, optional profile details, device identifier, IP address and device information for login, support and licensing. We store your wishlist, purchases and reading progress. Approved reviews display your name publicly. Notes and bookmarks stay on this device and are removed at sign-out.",
                         "2. Security & Encryption" to "Authentication tokens and offline access keys are stored inside encrypted Android Keystore storage. Reader screens enforce FLAG_SECURE content protection over HTTPS/TLS.",
-                        "3. Payments & Third-Party Processing" to "Card, UPI, and banking credentials are processed securely via authorized payment providers and are never stored on Knowledge of Quantum Medicine servers.",
-                        "4. Data Deletion & Contact" to "You may submit a permanent account and data deletion request directly in-app or write to support@pathologyprasunna.com."
+                        "3. Service providers" to "AWS and MongoDB Atlas host account data. Brevo delivers sign-in emails. Razorpay processes website payments. We do not store full card credentials. See pathologyprasuna.com/privacy-policy for details.",
+                        "4. Data Deletion & Contact" to "Account data is retained while your account is open. Request deletion in Profile or at pathologyprasuna.com/delete-account. After verification we aim to delete within 7 business days. We retain required invoice, tax and payment records for the legally required period. For privacy requests email pathologyprasuna@gmail.com."
                     ),
                     onBack = { navController.popBackStack() }
                 )
@@ -429,7 +455,7 @@ fun JssNavHost(
                         "1. Educational Study License" to "All textbooks and learning resources authored by Dr. Siva Kumar are licensed strictly for personal, non-commercial educational study by the verified account holder.",
                         "2. One Active Device Policy" to "Each JSS account supports one active mobile device at a time. Switching phones requires submitting a Device Replacement Request for administrator approval.",
                         "3. Content Protection & Intellectual Property" to "Unauthorized sharing, scraping, redistribution, or commercial reproduction of encrypted JSS editions is prohibited.",
-                        "4. Educational Reference Disclaimer" to "Medical educational publications are intended for academic study and do not substitute clinical judgment or patient-specific diagnosis."
+                        "4. Educational Reference Disclaimer" to "JSS is for medical education only. It is not a medical device and does not diagnose, treat, cure or prevent disease. Consult a qualified healthcare professional for medical advice."
                     ),
                     onBack = { navController.popBackStack() }
                 )
@@ -440,7 +466,7 @@ fun JssNavHost(
                     subtitle = "Digital Content Entitlements & Billing Resolution",
                     sections = listOf(
                         "1. Digital Access Policy" to "Digital books unlock immediately in My Library upon payment confirmation and are generally non-refundable once accessed.",
-                        "2. Duplicate or Failed Captures" to "If a duplicate debit occurred or entitlement did not activate after payment, email support@pathologyprasunna.com with your order ID within 7 days.",
+                        "2. Duplicate or Failed Captures" to "If a duplicate debit occurred or entitlement did not activate after payment, email pathologyprasuna@gmail.com with your order ID within 7 days.",
                         "3. Entitlement Revocation" to "When an approved refund is processed, access to the corresponding book entitlement is automatically revoked."
                     ),
                     onBack = { navController.popBackStack() }
@@ -450,10 +476,7 @@ fun JssNavHost(
                 AccountDeletionScreen(
                     authState = authState,
                     onSubmitDeletion = authVm::submitAccountDeletionRequest,
-                    onLogout = {
-                        authVm.logout()
-                        navController.navigate("login") { popUpTo(0) { inclusive = true } }
-                    },
+                    onLogout = { confirmLogout = true },
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -464,10 +487,7 @@ fun JssNavHost(
                     onToggleTheme = onToggleTheme,
                     onUpdateReader = readerVm::updateSettings,
                     onOpenAccountDeletion = { navController.navigate("account_deletion") },
-                    onLogout = {
-                        authVm.logout()
-                        navController.navigate("login") { popUpTo(0) { inclusive = true } }
-                    },
+                    onLogout = { confirmLogout = true },
                     onBack = { navController.popBackStack() }
                 )
             }

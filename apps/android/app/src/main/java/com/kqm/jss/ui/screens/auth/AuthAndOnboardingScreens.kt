@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MarkEmailRead
@@ -281,7 +280,7 @@ fun EmailLoginScreen(
                     )
 
                     Text(
-                        text = "We will send a 6-digit code to this email.",
+                        text = state.infoMessage ?: "We use your email for sign-in and a device ID to protect your library. Read our privacy policy at pathologyprasuna.com/privacy-policy.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -326,7 +325,7 @@ fun EmailLoginScreen(
 
         Spacer(Modifier.height(24.dp))
         Text(
-            text = "Books bought on pathologyprasuna.com unlock under your email.",
+            text = "For medical education only. JSS is not a medical device and does not diagnose or treat illness. Consult a qualified clinician for medical advice.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -526,9 +525,9 @@ fun CompleteProfileScreen(
     onSubmit: (fullName: String, dob: String, contactEmail: String, role: String, country: String) -> Unit
 ) {
     var fullName by remember { mutableStateOf(state.fullName) }
-    var dateOfBirth by remember { mutableStateOf(state.dateOfBirth) }
+    val dateOfBirth = ""
     var contactEmail by remember { mutableStateOf(state.contactEmail) }
-    var role by remember { mutableStateOf(state.institutionOrRole.ifBlank { "MBBS Student" }) }
+    var role by remember { mutableStateOf(state.institutionOrRole) }
     var country by remember { mutableStateOf("India") }
     val roles = listOf("MBBS Student", "MD Resident", "Faculty / Doctor", "Medical Researcher")
 
@@ -585,6 +584,7 @@ fun CompleteProfileScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    Text("Your name appears on approved reviews. Optional contact details are used for receipts and support. Academic details and country are saved to your profile.", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
@@ -592,18 +592,6 @@ fun CompleteProfileScreen(
                         placeholder = { Text("Dr. / Student Full Name") },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    )
-
-                    OutlinedTextField(
-                        value = dateOfBirth,
-                        onValueChange = { dateOfBirth = it },
-                        label = { Text("Date of Birth") },
-                        placeholder = { Text("DD/MM/YYYY (e.g. 15/08/1998)") },
-                        leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
                     )
@@ -622,7 +610,7 @@ fun CompleteProfileScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Academic Role / Stage",
+                            "Academic role (optional)",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -640,7 +628,7 @@ fun CompleteProfileScreen(
                     OutlinedTextField(
                         value = role,
                         onValueChange = { role = it },
-                        label = { Text("Specialty or Institution") },
+                        label = { Text("Specialty or institution (optional)") },
                         leadingIcon = { Icon(Icons.Default.School, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),

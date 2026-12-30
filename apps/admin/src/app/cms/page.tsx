@@ -27,7 +27,7 @@ export default function AdminCmsPage() {
       body: JSON.stringify(vals),
     });
     if (res.success) {
-      toast.success("CMS changes published", "Updated public copy for pathologyprasunna.com.");
+      toast.success("CMS changes published", "Updated public copy for pathologyprasuna.com.");
     } else {
       toast.error("Unable to publish CMS", res.error?.message || "Please try again.");
     }

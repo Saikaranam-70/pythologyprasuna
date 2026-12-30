@@ -11,6 +11,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -44,7 +45,11 @@ class JssRepository @Inject constructor(
     fun observeBookBookmarks(bookId: String) = libraryDao.observeBookmarks(bookId)
     fun observeBookNotes(bookId: String) = libraryDao.observeNotes(bookId)
 
+    // A replacement request can use the OTP token only during this login attempt.
+    private var replacementToken: String? = null
+
     suspend fun requestOtp(email: String): Result<Unit> = runCatching {
+        replacementToken = null
         val res = api.requestOtp(OtpRequestDto(email.trim().lowercase()))
         if (!res.success) error(res.error?.message ?: "Failed to send OTP")
     }.recoverCatching { ex ->
@@ -56,6 +61,9 @@ class JssRepository @Inject constructor(
             val authRes = api.verifyOtp(OtpVerifyDto(email.trim().lowercase(), otp.trim()))
             if (!authRes.success || authRes.data == null) {
                 return AuthOutcome.Error(authRes.error?.message ?: "OTP verification failed")
+            }
+            if (!authRes.data.email.equals(prefs.userEmail.first(), ignoreCase = true)) {
+                logout()
             }
             val installSecret = crypto.getOrCreateInstallationSecret()
             val report = integrityChecker.evaluateDeviceIntegrity()
@@ -73,7 +81,7 @@ class JssRepository @Inject constructor(
 
             if (regResponse.code() == 409) {
                 // The replacement request needs an account token before a device can be bound.
-                crypto.saveTokens(authRes.data.accessToken, authRes.data.refreshToken)
+                replacementToken = authRes.data.accessToken
                 val parsedConflict = regResponse.errorBody()?.string()?.let { json ->
                     runCatching {
                         val type = object : TypeToken<ApiEnvelope<RegisterDeviceResultDto>>() {}.type
@@ -141,7 +149,9 @@ class JssRepository @Inject constructor(
 
     suspend fun submitDeviceReplacement(reason: String): Result<ReplacementRequestItemDto> = runCatching {
         val installSecret = crypto.getOrCreateInstallationSecret()
+        val token = replacementToken ?: crypto.getAccessToken() ?: error("Please sign in again.")
         val res = api.submitReplacement(
+            "Bearer $token",
             ReplacementRequestSubmitDto(
                 installationSecret = installSecret,
                 platform = "ANDROID",
@@ -197,6 +207,11 @@ class JssRepository @Inject constructor(
     suspend fun fetchBookReviews(bookId: String): List<ReviewDto> =
         runCatching { api.getBookReviews(bookId).data ?: emptyList() }.getOrDefault(emptyList())
 
+    suspend fun reviewAction(id: String, block: Boolean) = runCatching {
+        val result = if (block) api.blockReviewer(id) else api.reportReview(id)
+        check(result.success)
+    }
+
     suspend fun submitBookReview(
         bookId: String,
         rating: Int,
@@ -219,7 +234,9 @@ class JssRepository @Inject constructor(
     }.recoverCatching { ex -> error(friendlyError(ex)) }
 
     suspend fun refreshLibrary(): List<LibraryBookEntity> {
-        val remote = runCatching { api.getMyLibrary().data ?: emptyList() }.getOrDefault(emptyList())
+        val session = prefs.activeDeviceId.first() ?: return emptyList()
+        val remote = runCatching { api.getMyLibrary().data }.getOrNull() ?: return emptyList()
+        if (session != prefs.activeDeviceId.first()) return emptyList()
         if (remote.isNotEmpty()) {
             val entities = remote.map { item ->
                 LibraryBookEntity(
@@ -233,11 +250,10 @@ class JssRepository @Inject constructor(
                     percentComplete = item.percentComplete,
                     currentPage = item.currentPage,
                     totalPages = item.book.pageCount ?: 1,
-                    lastReadEpochMs = System.currentTimeMillis()
+                    lastReadEpochMs = item.lastReadAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
                 )
             }
-            libraryDao.clearAllBooks()
-            libraryDao.upsertBooks(entities)
+            libraryDao.replaceLibrary(entities)
             return entities
         }
         libraryDao.clearAllBooks()
@@ -349,8 +365,9 @@ class JssRepository @Inject constructor(
     }
 
     suspend fun logout() {
+        replacementToken = null
         crypto.clearSessionAndBooks()
-        libraryDao.clearAllBooks()
+        libraryDao.clearSession()
         prefs.clearUserMeta()
     }
 }

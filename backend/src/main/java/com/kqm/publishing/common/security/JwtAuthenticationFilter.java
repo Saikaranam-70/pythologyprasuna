@@ -19,7 +19,11 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    private final com.kqm.publishing.infrastructure.persistence.mongo.repository.UserMongoRepository users;
+
+    public JwtAuthenticationFilter(JwtService jwtService,
+            com.kqm.publishing.infrastructure.persistence.mongo.repository.UserMongoRepository users) {
+        this.users = users;
         this.jwtService = jwtService;
     }
 
@@ -35,6 +39,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 Claims claims = jwtService.parseAndVerify(token);
                 String realm = claims.get("realm", String.class);
+                if ("CUSTOMER".equals(realm) && !users.findById(claims.getSubject())
+                        .map(u -> "ACTIVE".equals(u.getStatus())).orElse(false)) {
+                    response.sendError(401);
+                    return;
+                }
                 if ("CUSTOMER".equals(realm) || "ADMIN".equals(realm)) {
                     @SuppressWarnings("unchecked")
                     List<String> authorities = claims.get("authorities", List.class);

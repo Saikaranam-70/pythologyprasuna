@@ -108,6 +108,7 @@ export function Footer() {
             </h3>
             <div className="mt-2 mb-4 h-0.5 w-8 bg-gold/60 rounded-full" />
             <ul className="space-y-2.5 text-sm">
+              <li><Link href="/delete-account" className="hover:text-crimson transition-colors">Delete JSS account</Link></li>
               <li>
                 <Link href="/privacy-policy" className="hover:text-crimson transition-colors">
                   Privacy Policy

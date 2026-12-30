@@ -35,6 +35,7 @@ data class CatalogUiState(
     val categories: List<BookCategoryDto> = emptyList(),
     val wishlistBookIds: Set<String> = emptySet(),
     val selectedBook: BookDto? = null,
+    val actionMessage: String? = null,
     val bookReviews: List<ReviewDto> = emptyList(),
     val isLoadingReviews: Boolean = false,
     val isSubmittingReview: Boolean = false,
@@ -51,6 +52,26 @@ class CatalogViewModel @Inject constructor(
 
     init {
         refreshCatalog()
+    }
+
+    fun resetSession() {
+        viewModelScope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
+        _state.value = CatalogUiState()
+    }
+
+    fun reviewAction(id: String, block: Boolean) {
+        val bookId = state.value.selectedBook?.id ?: return
+        viewModelScope.launch {
+            val result = repository.reviewAction(id, block)
+            if (state.value.selectedBook?.id != bookId) return@launch
+            val message = when {
+                result.isFailure -> "Could not save that action. Please try again."
+                block -> "Reviewer blocked. Their reviews are hidden from your account."
+                else -> "Thank you. The review and its author were reported for moderation."
+            }
+            _state.update { it.copy(actionMessage = message) }
+            if (result.isSuccess) loadReviews(bookId)
+        }
     }
 
     fun refreshCatalog() {
@@ -107,6 +128,7 @@ class CatalogViewModel @Inject constructor(
                 gatewayOutcome = null,
                 couponMessage = null,
                 bookReviews = emptyList(),
+                actionMessage = null,
                 reviewSubmitMessage = null,
                 reviewSubmitError = null
             )
@@ -156,7 +178,7 @@ class CatalogViewModel @Inject constructor(
                                 ratingAvg = newAvg,
                                 reviewCount = newCount
                             ) ?: s.selectedBook,
-                            reviewSubmitMessage = "Thank you! Your rating and review are now live."
+                            reviewSubmitMessage = "Thank you. Your review is awaiting moderation."
                         )
                     }
                     refreshCatalog()

@@ -15,7 +15,7 @@ export const BRAND = {
   tagline: "Explore Knowledge. Expand Understanding.",
   description:
     "Official educational digital publishing platform of Dr. Siva Kumar (MBBS, MD (Pathology), Professor of Pathology, 14 Years of Teaching Experience). Discover medical and educational books and read securely in the JSS mobile application.",
-  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@pathologyprasunna.com",
+  supportEmail: "pathologyprasuna@gmail.com",
   logo: {
     primary: "/images/brand/kqm-logo-512.png",
     compact: "/images/brand/kqm-logo-192.png",

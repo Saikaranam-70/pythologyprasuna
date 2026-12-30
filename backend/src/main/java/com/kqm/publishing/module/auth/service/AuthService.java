@@ -118,7 +118,7 @@ public class AuthService {
             return userRepo.save(created);
         });
 
-        if ("SUSPENDED".equals(user.getStatus()) || "DELETED".equals(user.getStatus())) {
+        if (!"ACTIVE".equals(user.getStatus())) {
             throw AppException.forbidden("ACCOUNT_SUSPENDED", "This account is suspended. Contact support.");
         }
 
@@ -145,7 +145,7 @@ public class AuthService {
 
         UserDoc user = userRepo.findByEmailIgnoreCase(email)
             .orElseThrow(() -> AppException.notFound("USER_NOT_FOUND", "User account not found."));
-        if ("SUSPENDED".equals(user.getStatus())) {
+        if (!"ACTIVE".equals(user.getStatus())) {
             throw AppException.forbidden("ACCOUNT_SUSPENDED", "This account is suspended.");
         }
 
@@ -183,6 +183,9 @@ public class AuthService {
             List<String> authorities = admin.getRoleCodes().stream().map(r -> "ROLE_" + r).toList();
             newAccess = jwtService.issueAdminAccessToken(admin.getId(), admin.getEmail(), authorities);
         } else {
+            if (!userRepo.findById(session.userId()).map(u -> "ACTIVE".equals(u.getStatus())).orElse(false)) {
+                throw AppException.unauthorized("ACCOUNT_INACTIVE", "Account no longer active.");
+            }
             newAccess = jwtService.issueCustomerAccessToken(session.userId(), session.email(), session.deviceId());
         }
         String newRefresh = refreshStore.issueRefreshToken(

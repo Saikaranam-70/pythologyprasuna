@@ -16,6 +16,9 @@ public class UserDoc {
     private String status = "ACTIVE";
     private boolean emailVerified;
     private Instant lastLoginAt;
+    private Instant deletionRequestedAt;
+    public Instant getDeletionRequestedAt() { return deletionRequestedAt; }
+    public void setDeletionRequestedAt(Instant when) { deletionRequestedAt = when; }
     private Instant createdAt = Instant.now();
     private Instant updatedAt = Instant.now();
 

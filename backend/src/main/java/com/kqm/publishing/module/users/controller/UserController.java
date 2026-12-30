@@ -17,8 +17,11 @@ import java.util.Map;
 public class UserController {
     private final UserProfileMongoRepository profileRepo;
     private final AuditService auditService;
+    private final com.kqm.publishing.infrastructure.persistence.mongo.repository.UserMongoRepository users;
 
-    public UserController(UserProfileMongoRepository profileRepo, AuditService auditService) {
+    public UserController(UserProfileMongoRepository profileRepo, AuditService auditService,
+        com.kqm.publishing.infrastructure.persistence.mongo.repository.UserMongoRepository users) {
+        this.users = users;
         this.profileRepo = profileRepo;
         this.auditService = auditService;
     }
@@ -75,7 +78,12 @@ public class UserController {
         @RequestBody(required = false) Map<String, String> body,
         HttpServletRequest http
     ) {
-        String reason = body != null ? body.getOrDefault("reason", "User requested via JSS mobile app") : "User requested via JSS mobile app";
+        var account = users.findById(principal.userId())
+            .orElseThrow(() -> com.kqm.publishing.common.exception.AppException.notFound("USER_NOT_FOUND", "Account unavailable."));
+        if (account.getDeletionRequestedAt() == null) {
+            account.setDeletionRequestedAt(Instant.now());
+            users.save(account);
+        }
         auditService.record(
             "USER",
             principal.userId(),
@@ -83,7 +91,7 @@ public class UserController {
             "ACCOUNT_DELETION_REQUESTED",
             "USER",
             principal.userId(),
-            reason
+            "Deletion requested from authenticated reader"
         );
         return ApiResponse.ok(Map.of(
             "requested", true,

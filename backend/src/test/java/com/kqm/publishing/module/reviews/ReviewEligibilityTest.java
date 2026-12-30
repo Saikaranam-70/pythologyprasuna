@@ -112,8 +112,19 @@ class ReviewEligibilityTest {
         assertTrue(response.success());
         assertNotNull(response.data());
         assertTrue(response.data().isVerifiedPurchase());
-        assertEquals("APPROVED", response.data().getModerationStatus());
+        assertEquals("PENDING", response.data().getModerationStatus());
         assertEquals(4.0, book.getRatingAvg());
         assertEquals(1, book.getReviewCount());
+    }
+    @Test
+    void reportedReviewGoesToModeration() {
+        ReviewMongoRepository repo = mock(ReviewMongoRepository.class);
+        ReviewDoc doc = new ReviewDoc();
+        doc.setBookId("book");
+        doc.setModerationStatus("APPROVED");
+        when(repo.findById("r")).thenReturn(Optional.of(doc));
+        var controller = new ReviewController(repo,null,null,mock(BookMongoRepository.class),null);
+        assertTrue(controller.report("r").success());
+        assertEquals("FLAGGED",doc.getModerationStatus());
     }
 }

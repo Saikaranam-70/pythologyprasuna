@@ -131,4 +131,14 @@ class AuthViewModelTest {
         assertFalse(vm.uiState.value.isAuthenticated)
         assertEquals("", vm.uiState.value.email)
     }
+    @Test
+    fun successfulDeletionClearsSessionAndShowsReference() = runTest {
+        coEvery { repo.requestAccountDeletion("") } returns Result.success("DEL-123")
+        val vm = AuthViewModel(repo, prefs, crypto, checker)
+        vm.submitAccountDeletionRequest("")
+        advanceUntilIdle()
+        io.mockk.coVerify(exactly = 1) { repo.logout() }
+        assertFalse(vm.uiState.value.isAuthenticated)
+        assertEquals("DEL-123", vm.uiState.value.infoMessage)
+    }
 }

@@ -45,7 +45,7 @@ export default function PrivacyPolicyPage() {
             <section className="space-y-2">
               <h2 className="font-serif text-xl font-bold text-ink">1. Information We Collect</h2>
               <p>
-                We collect reader registration details (full name, email address, optional phone number, country, and reading preferences), order &amp; billing records processed via Razorpay, reading progress/bookmarks/notes synced to your account, and secure installation identifiers required to enforce our single-active-device policy on {BRAND.mobileAppName}.
+                We use your name, email and optional profile information (phone, country, institution, academic role and any previously supplied date of birth) to manage your account and support requests. Sign-in and licensing use your IP address, installation identifier, device model and operating system. We store orders, reading progress, wishlists and notification records. Approved book reviews display your name and text publicly. JSS for Android stores your notes and bookmarks locally and clears them when you sign out. Reading preferences are stored on your device.
               </p>
             </section>
             <section className="space-y-2">
@@ -55,10 +55,13 @@ export default function PrivacyPolicyPage() {
               </p>
             </section>
             <section className="space-y-2">
-              <h2 className="font-serif text-xl font-bold text-ink">3. Contact</h2>
+              <h2 className="font-serif text-xl font-bold text-ink">3. Providers and retention</h2>
               <p>
-                For privacy or data deletion requests, write to{" "}
-                <strong className="text-ink font-sans text-sm">{BRAND.supportEmail}</strong>.
+                AWS and MongoDB Atlas host account data. Brevo delivers verification emails and Cloudinary serves images. We retain account data while the account is open. After verification we aim to delete your account and associated reader data within seven business days. Payment, invoice and tax records are retained as required for accounting and legal obligations.
+              </p>
+              <h2 className="font-serif text-xl font-bold text-ink">4. Your choices</h2>
+              <p>
+                <a className="underline" href="/delete-account">Request JSS account and data deletion</a> or contact <a className="underline" href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a> about access, corrections or privacy.
               </p>
             </section>
           </div>

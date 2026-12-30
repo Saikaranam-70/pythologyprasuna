@@ -468,6 +468,9 @@ public class AdminController {
         UserDoc user = userRepo.findById(userId)
             .orElseThrow(() -> AppException.notFound("USER_NOT_FOUND", "Customer not found."));
         String status = body.getOrDefault("status", "ACTIVE");
+        if (!List.of("ACTIVE","SUSPENDED").contains(status) || "DELETING".equals(user.getStatus())) {
+            throw AppException.conflict("INVALID_STATUS", "Cannot apply that account status.");
+        }
         user.setStatus(status);
         user.setUpdatedAt(Instant.now());
         auditService.record("ADMIN", principal.userId(), http.getRemoteAddr(), "CUSTOMER_STATUS_" + status, "USER", userId, "");

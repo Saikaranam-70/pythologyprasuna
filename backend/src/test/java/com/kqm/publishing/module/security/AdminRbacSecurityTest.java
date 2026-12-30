@@ -66,6 +66,8 @@ class AdminRbacSecurityTest {
 
     @Test
     void customerCannotAccessAdminDashboard() throws Exception {
+        org.mockito.Mockito.when(userRepo.findById("u-1")).thenReturn(java.util.Optional.of(
+                new com.kqm.publishing.infrastructure.persistence.mongo.document.UserDoc()));
         String customerToken = jwtService.issueCustomerAccessToken("u-1", "reader@example.com", "dev-1");
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")
                 .header("Authorization", "Bearer " + customerToken))

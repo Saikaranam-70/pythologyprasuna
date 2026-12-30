@@ -91,6 +91,9 @@ class CryptoKeystoreManager @Inject constructor(
             .remove(KEY_REFRESH_TOKEN)
             .apply()
         File(context.filesDir, "protected_books").deleteRecursively()
+        context.cacheDir.listFiles { file ->
+            file.isFile && file.name.startsWith("render_") && file.extension == "pdf"
+        }?.forEach { it.delete() }
     }
 
     fun saveEncryptedBook(bookId: String, plainBytes: ByteArray): File {

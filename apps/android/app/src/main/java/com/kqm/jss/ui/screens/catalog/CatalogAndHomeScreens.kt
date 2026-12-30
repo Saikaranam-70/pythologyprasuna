@@ -1311,6 +1311,7 @@ fun BookDetailsScreen(
     onToggleWishlist: (String) -> Unit,
     onRefreshLibrary: () -> Unit = {},
     onReadNow: (LibraryBookEntity) -> Unit,
+    onReviewAction: (String, Boolean) -> Unit,
     onSubmitReview: (bookId: String, rating: Int, title: String, body: String) -> Unit = { _, _, _, _ -> }
 ) {
     if (book == null) {
@@ -1604,6 +1605,7 @@ fun BookDetailsScreen(
         val hasUsedBook = ownedLibraryBook != null && (ownedLibraryBook.currentPage >= 1 || ownedLibraryBook.percentComplete > 0.0)
 
         if (hasPurchased && hasUsedBook) {
+            var acceptedRules by remember(book.id) { mutableStateOf(false) }
             var reviewRating by remember(book.id) { mutableStateOf(5) }
             var reviewTitle by remember(book.id) { mutableStateOf("") }
             var reviewBody by remember(book.id) { mutableStateOf("") }
@@ -1701,9 +1703,13 @@ fun BookDetailsScreen(
                         }
                     }
 
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = acceptedRules, onCheckedChange = { acceptedRules = it })
+                        Text("I agree to post a respectful book review without abuse, harassment, spam or private information. My name and review will be public after approval.", style = MaterialTheme.typography.bodySmall)
+                    }
                     Button(
                         onClick = { onSubmitReview(book.id, reviewRating, reviewTitle, reviewBody) },
-                        enabled = !catalogState.isSubmittingReview,
+                        enabled = acceptedRules && !catalogState.isSubmittingReview,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -1804,6 +1810,7 @@ fun BookDetailsScreen(
                     }
                 }
 
+                catalogState.actionMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (catalogState.isLoadingReviews && catalogState.bookReviews.isEmpty()) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else if (catalogState.bookReviews.isEmpty()) {
@@ -1855,6 +1862,7 @@ fun BookDetailsScreen(
                                     }
                                 }
                                 Text(rev.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                var confirmAction by remember(rev.id) { mutableStateOf<Boolean?>(null) }
                                 Text(rev.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     "— ${rev.reviewerName}",
@@ -1862,6 +1870,26 @@ fun BookDetailsScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                                androidx.compose.material3.TextButton(onClick = { confirmAction = false }) {
+                                    Text("Report review or author")
+                                }
+                                androidx.compose.material3.TextButton(onClick = { confirmAction = true }) {
+                                    Text("Block reviewer")
+                                }
+                                confirmAction?.let { block ->
+                                    androidx.compose.material3.AlertDialog(
+                                        onDismissRequest = { confirmAction = null },
+                                        title = { Text(if (block) "Block this reviewer?" else "Report review and author?") },
+                                        text = { Text(if (block) "Hide this person's reviews across all books." else "Send the review and author to the moderation team.") },
+                                        confirmButton = {
+                                            androidx.compose.material3.TextButton(onClick = {
+                                                confirmAction = null
+                                                onReviewAction(rev.id, block)
+                                            }) { Text(if (block) "Block" else "Report") }
+                                        },
+                                        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmAction = null }) { Text("Cancel") } }
+                                    )
+                                }
                             }
                         }
                     }

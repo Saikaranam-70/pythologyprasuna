@@ -113,7 +113,7 @@ export default function AdminDashboardPage() {
             Publishing Operations Dashboard
           </h1>
           <p className="text-sm text-ink-secondary">
-            Live backend telemetry for pathologyprasunna.com &amp; the JSS mobile ecosystem.
+            Live backend telemetry for pathologyprasuna.com &amp; the JSS mobile ecosystem.
           </p>
         </div>
         <div className="flex gap-2">

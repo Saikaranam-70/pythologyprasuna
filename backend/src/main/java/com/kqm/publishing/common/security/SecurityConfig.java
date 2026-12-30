@@ -75,9 +75,6 @@ public class SecurityConfig {
             "https://pathologyprasuna.com",
             "https://www.pathologyprasuna.com",
             "https://admin.pathologyprasuna.com",
-            "https://pathologyprasunna.com",
-            "https://www.pathologyprasunna.com",
-            "https://admin.pathologyprasunna.com",
             "https://*.vercel.app",
             "http://localhost:3000",
             "http://localhost:3001"

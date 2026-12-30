@@ -25,6 +25,12 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/reviews")
 public class ReviewController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongo;
+
+    @org.springframework.data.mongodb.core.mapping.Document("blocked_reviewers")
+    public record Block(@org.springframework.data.annotation.Id String id, String userId, String authorId) {}
+
     private final ReviewMongoRepository reviewRepo;
     private final EntitlementService entitlementService;
     private final UserProfileMongoRepository profileRepo;
@@ -53,12 +59,33 @@ public class ReviewController {
     ) {}
 
     @GetMapping("/book/{bookId}")
-    public ApiResponse<List<ReviewDoc>> forBook(@PathVariable String bookId) {
-        return ApiResponse.ok(reviewRepo.findByBookIdAndModerationStatusOrderByCreatedAtDesc(bookId, "APPROVED"));
+    public ApiResponse<List<ReviewDoc>> forBook(@PathVariable String bookId, @AuthenticationPrincipal AuthenticatedPrincipal principal) {
+        var reviews = reviewRepo.findByBookIdAndModerationStatusOrderByCreatedAtDesc(bookId, "APPROVED");
+        return ApiResponse.ok(visible(reviews, principal));
+    }
+
+    private List<ReviewDoc> visible(List<ReviewDoc> reviews, AuthenticatedPrincipal principal) {
+        if (principal == null) return reviews;
+        var blocks = mongo.find(org.springframework.data.mongodb.core.query.Query.query(
+            org.springframework.data.mongodb.core.query.Criteria.where("userId").is(principal.userId())), Block.class);
+        var hidden = blocks.stream().map(Block::authorId).collect(java.util.stream.Collectors.toSet());
+        return reviews.stream().filter(r -> !hidden.contains(r.getUserId())).toList();
+    }
+
+    @PostMapping("/{reviewId}/block")
+    public ApiResponse<Map<String, Boolean>> block(@PathVariable String reviewId,
+            @AuthenticationPrincipal AuthenticatedPrincipal principal) {
+        ReviewDoc doc = reviewRepo.findById(reviewId)
+            .orElseThrow(() -> AppException.notFound("REVIEW_NOT_FOUND", "Review not found."));
+        if (principal.userId().equals(doc.getUserId()) || !"APPROVED".equals(doc.getModerationStatus())) {
+            throw AppException.forbidden("BLOCK_UNAVAILABLE", "Only other published reviewers can be blocked.");
+        }
+        mongo.save(new Block(principal.userId() + ":" + doc.getUserId(), principal.userId(), doc.getUserId()));
+        return ApiResponse.ok(Map.of("blocked", true));
     }
 
     @GetMapping("/recent-verified")
-    public ApiResponse<List<ReviewDoc>> recentVerified() {
+    public ApiResponse<List<ReviewDoc>> recentVerified(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
         List<ReviewDoc> recent = reviewRepo.findTop10ByModerationStatusOrderByCreatedAtDesc("APPROVED");
         for (ReviewDoc rev : recent) {
             if ((rev.getBookTitle() == null || rev.getBookTitle().isBlank()) && rev.getBookId() != null) {
@@ -68,7 +95,7 @@ public class ReviewController {
                 });
             }
         }
-        return ApiResponse.ok(recent);
+        return ApiResponse.ok(visible(recent, principal));
     }
 
     @PostMapping
@@ -96,7 +123,7 @@ public class ReviewController {
             );
         }
 
-        boolean verifiedPurchase = true;
+        boolean verifiedPurchase = !entitlementService.isReviewEntitlement(principal.userId(), req.bookId());
 
         String reviewerName = profileRepo.findByUserId(principal.userId())
             .map(UserProfileDoc::getFullName)
@@ -114,7 +141,7 @@ public class ReviewController {
         doc.setRating(req.rating());
         doc.setTitle(req.title().trim());
         doc.setBody(req.body().trim());
-        doc.setModerationStatus("APPROVED");
+        doc.setModerationStatus("PENDING");
         doc.setUpdatedAt(Instant.now());
         ReviewDoc saved = reviewRepo.save(doc);
 
@@ -135,9 +162,18 @@ public class ReviewController {
     public ApiResponse<Map<String, Boolean>> report(@PathVariable String reviewId) {
         ReviewDoc doc = reviewRepo.findById(reviewId)
             .orElseThrow(() -> AppException.notFound("REVIEW_NOT_FOUND", "Review not found."));
+        if (!"APPROVED".equals(doc.getModerationStatus())) {
+            throw AppException.notFound("REVIEW_NOT_FOUND", "Published review not found.");
+        }
         doc.setModerationStatus("FLAGGED");
         doc.setUpdatedAt(Instant.now());
         reviewRepo.save(doc);
+        bookRepo.findById(doc.getBookId()).ifPresent(book -> {
+            var approved = reviewRepo.findByBookIdAndModerationStatusOrderByCreatedAtDesc(book.getId(), "APPROVED");
+            book.setReviewCount(approved.size());
+            book.setRatingAvg(Math.round(approved.stream().mapToInt(ReviewDoc::getRating).average().orElse(0) * 10) / 10.0);
+            bookRepo.save(book);
+        });
         return ApiResponse.ok(Map.of("reported", true));
     }
 }

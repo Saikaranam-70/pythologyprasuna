@@ -615,7 +615,12 @@ private fun ScreenTopHeader(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun BookmarksScreen(bookmarks: List<BookmarkEntity>, onBack: () -> Unit = {}) {
+fun BookmarksScreen(
+    bookmarks: List<BookmarkEntity>,
+    books: List<LibraryBookEntity>,
+    onOpen: (LibraryBookEntity) -> Unit,
+    onBack: () -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -636,15 +641,20 @@ fun BookmarksScreen(bookmarks: List<BookmarkEntity>, onBack: () -> Unit = {}) {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(bookmarks, key = { it.id }) { bm ->
+                    val book = books.find { it.bookId == bm.bookId }
+                    val page = bm.location.substringAfter("page:").toIntOrNull() ?: 1
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = book != null) {
+                            if (book != null) onOpen(book.copy(currentPage = page.coerceAtLeast(1)))
+                        }
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
+                            Text(book?.title ?: "Book unavailable", style = MaterialTheme.typography.bodyMedium)
                             Text(bm.label, fontWeight = FontWeight.Bold)
-                            Text("Location: ${bm.location}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Page $page", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -659,7 +669,7 @@ fun ReadingHistoryScreen(
     onOpenReader: (LibraryBookEntity) -> Unit,
     onBack: () -> Unit = {}
 ) {
-    val read = books.filter { it.currentPage > 0 }
+    val read = books.filter { it.currentPage > 0 }.sortedByDescending { it.lastReadEpochMs }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1182,7 +1192,7 @@ fun SupportScreen(onBack: () -> Unit = {}) {
         "How do I read my purchased books?" to "Open My Library, tap any unlocked book, and swipe bottom-to-top to flip pages in Day, Sepia, or Night mode.",
         "Why is only 1 active phone allowed?" to "Each account binds one active mobile device to protect copyrighted medical books by Dr. Siva Kumar.",
         "What if I switch or lose my phone?" to "Sign into JSS on your new phone and submit a Device Replacement Request. Once approved by an administrator, your new phone activates with your full library.",
-        "How do I contact support for billing?" to "Email support@pathologyprasunna.com with your registered email/phone and order reference."
+        "How do I contact support for billing?" to "Email pathologyprasuna@gmail.com with your registered email/phone and order reference."
     )
     var openFaqIdx by remember { mutableStateOf<Int?>(0) }
 
@@ -1203,7 +1213,7 @@ fun SupportScreen(onBack: () -> Unit = {}) {
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Knowledge of Quantum Medicine", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                Text("Support Desk: support@pathologyprasunna.com", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                Text("Support Desk: pathologyprasuna@gmail.com", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                 Text("Website: pathologyprasunna.com", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -1458,7 +1468,7 @@ fun AccountDeletionScreen(
     onLogout: () -> Unit,
     onBack: () -> Unit = {}
 ) {
-    var reason by remember { mutableStateOf("") }
+    val reason = ""
     var confirmed by remember { mutableStateOf(false) }
 
     Column(
@@ -1480,22 +1490,12 @@ fun AccountDeletionScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("What Gets Deleted", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
                 Text(
-                    "Submitting an account deletion request removes your JSS profile, active device registration, reading history, bookmarks, notes, and offline keys. Essential tax/payment invoice records may be retained strictly as required by statutory financial law.",
+                    "After verification we aim to delete your account within 7 business days. You will lose your profile, device links, history, wishlist, reviews and access to books. Submitting signs you out and clears notes, bookmarks and downloads on this device. Copy anything you need first and sign out on any other devices. We retain required transaction and tax records for the legally required period.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-
-        OutlinedTextField(
-            value = reason,
-            onValueChange = { reason = it },
-            label = { Text("Reason (optional)") },
-            placeholder = { Text("Optional feedback before account deletion...") },
-            minLines = 3,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1519,7 +1519,7 @@ fun AccountDeletionScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF15803D))
-                        Text("Deletion Request Logged", fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
+                        Text("Deletion request received", fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
                     }
                     Text(authState.deletionSubmittedMessage, style = MaterialTheme.typography.bodySmall, color = Color(0xFF15803D))
                     Button(onClick = onLogout, colors = ButtonDefaults.buttonColors(containerColor = KqmDeepRed)) {

@@ -15,7 +15,7 @@ interface JssApiService {
     suspend fun registerDevice(@Header("Authorization") authorization: String, @Body body: RegisterDeviceDto): Response<ApiEnvelope<RegisterDeviceResultDto>>
 
     @POST("devices/replacement-requests")
-    suspend fun submitReplacement(@Body body: ReplacementRequestSubmitDto): ApiEnvelope<ReplacementRequestItemDto>
+    suspend fun submitReplacement(@Header("Authorization") authorization: String, @Body body: ReplacementRequestSubmitDto): ApiEnvelope<ReplacementRequestItemDto>
 
     @GET("devices/replacement-requests")
     suspend fun getReplacementRequests(): ApiEnvelope<List<ReplacementRequestItemDto>>
@@ -67,6 +67,12 @@ interface JssApiService {
 
     @GET("reviews/book/{bookId}")
     suspend fun getBookReviews(@Path("bookId") bookId: String): ApiEnvelope<List<ReviewDto>>
+
+    @POST("reviews/{id}/report")
+    suspend fun reportReview(@Path("id") id: String): ApiEnvelope<Map<String, Boolean>>
+
+    @POST("reviews/{id}/block")
+    suspend fun blockReviewer(@Path("id") id: String): ApiEnvelope<Map<String, Boolean>>
 
     @POST("reviews")
     suspend fun submitReview(@Body body: SubmitReviewRequestDto): ApiEnvelope<ReviewDto>

@@ -68,6 +68,25 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: NoteEntity)
 
+    @Query("DELETE FROM bookmarks")
+    suspend fun clearBookmarks()
+
+    @Query("DELETE FROM notes")
+    suspend fun clearNotes()
+
+    @Transaction
+    suspend fun clearSession() {
+        clearBookmarks()
+        clearNotes()
+        clearAllBooks()
+    }
+
+    @Transaction
+    suspend fun replaceLibrary(books: List<LibraryBookEntity>) {
+        clearAllBooks()
+        upsertBooks(books)
+    }
+
     @Query("DELETE FROM library_books")
     suspend fun clearAllBooks()
 }

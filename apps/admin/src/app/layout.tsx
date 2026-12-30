@@ -18,7 +18,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "Admin Console | Knowledge of Quantum Medicine",
-  description: "Enterprise Publishing Management Console for pathologyprasunna.com & JSS.",
+  description: "Enterprise Publishing Management Console for pathologyprasuna.com & JSS.",
   robots: { index: false, follow: false },
 };
 

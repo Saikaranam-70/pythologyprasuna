@@ -12,9 +12,9 @@ export default function AdminSettingsPage() {
   const form = useForm({
     defaultValues: {
       brandName: "KNOWLEDGE OF QUANTUM MEDICINE",
-      domain: "pathologyprasunna.com",
+      domain: "pathologyprasuna.com",
       mobileAppName: "JSS",
-      supportEmail: "support@pathologyprasunna.com",
+      supportEmail: "pathologyprasuna@gmail.com",
       gstRatePercent: 0,
       maxActiveDevicesPerAccount: 1,
       maintenanceMode: false,

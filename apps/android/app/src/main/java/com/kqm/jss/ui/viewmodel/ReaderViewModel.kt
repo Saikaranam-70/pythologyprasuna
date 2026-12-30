@@ -7,6 +7,8 @@ import com.kqm.jss.domain.repository.JssRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 data class ReaderSessionState(
@@ -41,12 +43,20 @@ class ReaderViewModel @Inject constructor(
     private val _readerState = MutableStateFlow(ReaderSessionState())
     val readerState: StateFlow<ReaderSessionState> = _readerState.asStateFlow()
 
+    fun resetSession() {
+        openJob?.cancel()
+        _readerState.value = ReaderSessionState()
+    }
+
     fun syncLibrary() {
         viewModelScope.launch { repository.refreshLibrary() }
     }
 
+    private var openJob: kotlinx.coroutines.Job? = null
+
     fun openBook(book: LibraryBookEntity) {
-        viewModelScope.launch {
+        openJob?.cancel()
+        openJob = viewModelScope.launch {
             _readerState.value = ReaderSessionState(
                 bookId = book.bookId,
                 title = book.title,
@@ -57,6 +67,7 @@ class ReaderViewModel @Inject constructor(
             )
             repository.fetchProtectedBookBytes(book.bookId)
                 .onSuccess { (format, bytes) ->
+                    if (!isActive) return@launch
                     val pages = if (format.equals("EPUB", ignoreCase = true)) {
                         paginateEpubText(bytes)
                     } else {
@@ -73,6 +84,7 @@ class ReaderViewModel @Inject constructor(
                     }
                 }
                 .onFailure { err ->
+                    if (err is kotlinx.coroutines.CancellationException) return@launch
                     _readerState.update {
                         it.copy(
                             isLoading = false,
@@ -83,13 +95,19 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
+    private val progressLock = kotlinx.coroutines.sync.Mutex()
+
     fun setPage(page: Int, totalPages: Int) {
         val clamped = page.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
         _readerState.update { it.copy(currentPage = clamped, totalPages = totalPages.coerceAtLeast(1)) }
         val bookId = _readerState.value.bookId
         if (bookId.isNotBlank()) {
             viewModelScope.launch {
-                repository.saveProgress(bookId, clamped + 1, totalPages.coerceAtLeast(1), 5L)
+                progressLock.withLock {
+                    if (_readerState.value.bookId == bookId && _readerState.value.currentPage == clamped) {
+                        repository.saveProgress(bookId, clamped + 1, totalPages.coerceAtLeast(1), 5L)
+                    }
+                }
             }
         }
     }

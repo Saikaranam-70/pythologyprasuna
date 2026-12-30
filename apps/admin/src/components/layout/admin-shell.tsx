@@ -264,7 +264,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 Knowledge of Quantum Medicine
               </span>
               <span className="hidden sm:inline text-xs text-ink-muted ml-2">
-                &bull; pathologyprasunna.com &bull; JSS Ecosystem
+                &bull; pathologyprasuna.com &bull; JSS Ecosystem
               </span>
             </div>
           </div>

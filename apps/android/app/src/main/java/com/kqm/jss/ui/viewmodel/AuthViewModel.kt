@@ -203,7 +203,8 @@ class AuthViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null, deletionSubmittedMessage = null) }
             repository.requestAccountDeletion(reason)
                 .onSuccess { msg ->
-                    _uiState.update { it.copy(isLoading = false, deletionSubmittedMessage = msg) }
+                    repository.logout()
+                    _uiState.value = AuthUiState(infoMessage = msg)
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
